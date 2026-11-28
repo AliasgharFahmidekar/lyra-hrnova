@@ -55,3 +55,12 @@ The CI build cannot validate the ESP32, MicroPython stdin polling, AS608 UART, f
 - Robust command correlation IDs/timeouts and automatic reconnect strategy.
 
 Do not treat this MVP as payroll software or a production-certified time clock until the outstanding items and physical-device tests are complete.
+
+
+## Background operation and automatic device discovery
+
+- The installer enables a per-user Windows startup entry by default. The tray menu can enable or disable this behavior later.
+- Closing the main window hides it in the Windows notification area; attendance capture and the serial monitor continue running. Use the tray menu's explicit exit command to stop the application completely.
+- The serial monitor scans available COM ports automatically and identifies the ESP32 from its JSON `boot` or `ready` message; it does not rely on a manually selected COM number.
+- While connected and ready, the desktop sends periodic `ping` heartbeats. If the device stops responding or USB is removed, the port is closed and the monitor keeps scanning until the ESP32 returns.
+- Heartbeats are paused while fingerprint enrollment or deletion is in progress so they do not interfere with firmware command handling.
