@@ -127,6 +127,8 @@ public sealed class DeviceService : IDisposable
                     if (message is null || string.IsNullOrWhiteSpace(message.Event)) continue;
 
                     Interlocked.Exchange(ref _lastMessageUtcTicks, DateTime.UtcNow.Ticks);
+                    if (message.Event == "boot")
+                        _isReady = false;
                     if (message.Event is "boot" or "ready")
                         _deviceSeenSignal?.TrySetResult(true);
                     if (message.Event == "ready")
