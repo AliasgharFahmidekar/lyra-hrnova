@@ -90,7 +90,7 @@
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel>
-          <TextBlock Text="LYRA HR" Foreground="White" FontSize="25" FontWeight="Bold" LetterSpacing="2"/>
+          <TextBlock Text="LYRA HR" Foreground="White" FontSize="25" FontWeight="Bold"/>
           <TextBlock Text="سامانه هوشمند مدیریت منابع انسانی و حضور و غیاب" Foreground="#E0E7FF" FontSize="12" Margin="0,3,0,0"/>
         </StackPanel>
         <Border Grid.Column="1" Background="#30FFFFFF" CornerRadius="14" Padding="14,9" VerticalAlignment="Center">
@@ -205,7 +205,7 @@
                 <TextBlock Text="تا" VerticalAlignment="Center" Foreground="#64748B" Margin="5,0"/>
                 <DatePicker x:Name="WorkToDate"/>
                 <TextBox x:Name="WorkSearchBox" Width="190" ToolTip="جست‌وجوی کارمند"/>
-                <Button Content="🔎  محاسبه کارکرد" Click="RefreshWorkHours_Click" Background="#4F46E5" Foreground="White"/>
+                <Button Content="🔎  محاسبه کارکرد" Click="RefreshWorkHours_Click" Background="#4F46E5" Foreground="White"/><Button Content="📊  Excel کارکرد" Click="ExportWorkHoursExcel_Click" Background="#059669" Foreground="White"/><Button Content="📄  CSV کارکرد" Click="ExportWorkHoursCsv_Click"/>
               </WrapPanel>
             </Border>
             <UniformGrid Columns="3" Margin="0,0,0,8">
