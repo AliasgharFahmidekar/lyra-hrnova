@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private Employee? _enrollingEmployee;
     private readonly Dictionary<int, DateTime> _lastFingerprint = new();
     private int? _deviceCapacity;
+    private bool _commandReaderAvailable;
 
     public MainWindow()
     {
@@ -104,6 +105,7 @@ public partial class MainWindow : Window
             case "boot": DeviceDetails.Text = m.Message ?? "ESP32 در حال راه‌اندازی"; AddLog("راه‌اندازی دستگاه"); break;
             case "ready":
                 _deviceCapacity = m.Capacity;
+                _commandReaderAvailable = m.CommandReader == true;
                 DeviceDot.Fill = Brushes.LimeGreen; DeviceStatusText.Text = "دستگاه آماده";
                 DeviceDetails.Text = $"آماده | ظرفیت: {m.Capacity} | قالب ذخیره‌شده: {m.TemplateCount} | Baud: {m.BaudRate} | کانال فرمان: {(m.CommandReader == true ? "فعال" : "غیرفعال")}";
                 AddLog(DeviceDetails.Text); break;
@@ -154,6 +156,7 @@ public partial class MainWindow : Window
     private async void Enroll_Click(object sender, RoutedEventArgs e)
     {
         if (!_device.IsConnected) { MessageBox.Show("ابتدا به ESP32 متصل شوید."); return; }
+        if (!_commandReaderAvailable) { MessageBox.Show("کانال دریافت فرمان در Firmware فعال نیست. ابتدا وضعیت ready و command_reader را بررسی کنید."); return; }
         if (EmployeesGrid.SelectedItem is not Employee employee) { MessageBox.Show("ابتدا کارمند را از فهرست انتخاب کنید."); return; }
         if (employee.Status != "فعال") { MessageBox.Show("برای کارمند غیرفعال امکان ثبت اثر انگشت وجود ندارد."); return; }
         var id = employee.FingerprintId;
@@ -171,6 +174,7 @@ public partial class MainWindow : Window
     private async void DeleteFingerprint_Click(object sender, RoutedEventArgs e)
     {
         if (!_device.IsConnected) { MessageBox.Show("ابتدا به ESP32 متصل شوید."); return; }
+        if (!_commandReaderAvailable) { MessageBox.Show("کانال دریافت فرمان در Firmware فعال نیست."); return; }
         if (EmployeesGrid.SelectedItem is not Employee employee || !employee.FingerprintId.HasValue) { MessageBox.Show("کارمند انتخاب‌شده شناسه اثر انگشت ندارد."); return; }
         if (MessageBox.Show($"اثر انگشت {employee.FullName} با شناسه {employee.FingerprintId} از حسگر حذف شود؟", "تأیید حذف", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try { await _device.DeleteAsync(employee.FingerprintId.Value); EnrollmentStatus.Text = "فرمان حذف ارسال شد؛ منتظر تأیید حسگر..."; }
