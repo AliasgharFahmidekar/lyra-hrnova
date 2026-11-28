@@ -240,8 +240,9 @@
             <TextBlock Text="اتصال ESP32 و حسگر AS608" FontSize="23" FontWeight="Bold" Margin="4,4,4,12"/>
             <Border Background="White" CornerRadius="14" Padding="16">
               <StackPanel>
-                <TextBlock Text="🔌  پورت سریال" FontWeight="Bold" Margin="4"/>
-                <StackPanel Orientation="Horizontal"><ComboBox x:Name="PortBox" Width="180"/><Button Content="🔄  بروزرسانی پورت‌ها" Click="RefreshPorts_Click"/><Button Content="اتصال" Click="ConnectDevice_Click" Background="#4F46E5" Foreground="White"/><Button Content="قطع اتصال" Click="DisconnectDevice_Click"/></StackPanel>
+                <TextBlock Text="🔌  پورت سریال (شناسایی خودکار)" FontWeight="Bold" Margin="4"/>
+                <StackPanel Orientation="Horizontal"><ComboBox x:Name="PortBox" Width="180" IsEnabled="False"/><Button Content="🔄  بروزرسانی پورت‌ها" Click="RefreshPorts_Click"/><Button Content="جست‌وجوی فوری دستگاه" Click="ConnectDevice_Click" Background="#4F46E5" Foreground="White"/></StackPanel>
+                <TextBlock Text="برنامه به‌صورت خودکار پورت ESP32 را پیدا می‌کند، اتصال را پایش می‌کند و پس از قطع یا وصل مجدد USB دوباره متصل می‌شود." Foreground="#64748B" TextWrapping="Wrap" Margin="6,2,6,8"/>
                 <TextBlock Text="وضعیت دستگاه" FontWeight="SemiBold" Margin="4,18,4,4"/>
                 <TextBlock x:Name="DeviceDetails" Text="برای شروع، برد را با USB وصل کنید." TextWrapping="Wrap" Margin="4"/>
                 <Separator Margin="4,16"/>
