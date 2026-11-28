@@ -401,7 +401,7 @@ public partial class MainWindow : Window
             var executable = Process.GetCurrentProcess().MainModule?.FileName;
             if (string.IsNullOrWhiteSpace(executable))
                 throw new InvalidOperationException("مسیر فایل اجرایی برنامه پیدا نشد.");
-            key.SetValue(AutoStartValueName, $"\\"{executable}\\"");
+            key.SetValue(AutoStartValueName, $"{(char)34}{executable}{(char)34}");
         }
         else
         {
