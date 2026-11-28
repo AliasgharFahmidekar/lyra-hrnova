@@ -143,7 +143,7 @@ public partial class MainWindow : Window
     {
         var dialog = new EmployeeDialog { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
-        try { _db.SaveEmployee(dialog.Result); RefreshEmployees(); RefreshDashboard(); SetFooter("کارمند ذخیره شد."); }
+        try { _db.SaveEmployee(dialog.Result); RefreshEmployees(); RefreshDashboard(); RefreshWorkHours(); SetFooter("کارمند ذخیره شد."); }
         catch (Exception ex) { MessageBox.Show("ذخیره کارمند انجام نشد: " + ex.Message); }
     }
     private void EditEmployee_Click(object sender, RoutedEventArgs e)
@@ -151,7 +151,7 @@ public partial class MainWindow : Window
         if (EmployeesGrid.SelectedItem is not Employee selected) { MessageBox.Show("ابتدا یک کارمند انتخاب کنید."); return; }
         var dialog = new EmployeeDialog(selected) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
-        try { _db.SaveEmployee(dialog.Result); RefreshEmployees(); RefreshDashboard(); }
+        try { _db.SaveEmployee(dialog.Result); RefreshEmployees(); RefreshDashboard(); RefreshWorkHours(); }
         catch (Exception ex) { MessageBox.Show("ذخیره تغییرات انجام نشد: " + ex.Message); }
     }
     private void ArchiveEmployee_Click(object sender, RoutedEventArgs e)
