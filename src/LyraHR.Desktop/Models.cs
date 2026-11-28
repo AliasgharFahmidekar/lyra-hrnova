@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace LyraHR;
 
 public sealed class Employee
@@ -31,4 +33,14 @@ public sealed class AttendanceEvent
 }
 
 public sealed record DeviceStatus(string State, string Details, int? Capacity = null, int? TemplateCount = null, int? BaudRate = null);
-public sealed record DeviceMessage(string Event, int? Id = null, int? Confidence = null, int? Capacity = null, int? TemplateCount = null, int? BaudRate = null, bool? CommandReader = null, string? Message = null, string? Stage = null);
+
+public sealed record DeviceMessage(
+    [property: JsonPropertyName("event")] string Event,
+    [property: JsonPropertyName("id")] int? Id = null,
+    [property: JsonPropertyName("confidence")] int? Confidence = null,
+    [property: JsonPropertyName("capacity")] int? Capacity = null,
+    [property: JsonPropertyName("template_count")] int? TemplateCount = null,
+    [property: JsonPropertyName("baudrate")] int? BaudRate = null,
+    [property: JsonPropertyName("command_reader")] bool? CommandReader = null,
+    [property: JsonPropertyName("message")] string? Message = null,
+    [property: JsonPropertyName("stage")] string? Stage = null);
