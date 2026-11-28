@@ -2,9 +2,12 @@ using ClosedXML.Excel;
 using Microsoft.Win32;
 using System.IO;
 using System.Text;
+using System.Diagnostics;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Forms = System.Windows.Forms;
 
 namespace LyraHR;
 
@@ -16,6 +19,17 @@ public partial class MainWindow : Window
     private readonly Dictionary<int, DateTime> _lastFingerprint = new();
     private int? _deviceCapacity;
     private bool _commandReaderAvailable;
+    private bool _deviceOperationInProgress;
+    private bool _monitorStarted;
+    private bool _exitRequested;
+    private bool _closeNoticeShown;
+    private readonly CancellationTokenSource _monitorCancellation = new();
+    private readonly SemaphoreSlim _scanRequested = new(0, 1);
+    private Forms.NotifyIcon? _trayIcon;
+    private Forms.ContextMenuStrip? _trayMenu;
+    private Forms.ToolStripMenuItem? _autoStartMenuItem;
+    private const string AutoStartRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string AutoStartValueName = "LyraHR";
 
     public MainWindow()
     {
@@ -29,7 +43,21 @@ public partial class MainWindow : Window
         _device.MessageReceived += Device_MessageReceived;
         _device.StatusChanged += Device_StatusChanged;
         RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
-        Closing += (_, _) => _device.Dispose();
+        CreateTrayIcon();
+        Closing += MainWindow_Closing;
+        Application.Current.SessionEnding += (_, _) =>
+        {
+            _exitRequested = true;
+            _monitorCancellation.Cancel();
+            _device.Dispose();
+            DisposeTrayIcon();
+        };
+        Loaded += (_, _) =>
+        {
+            if (_monitorStarted) return;
+            _monitorStarted = true;
+            _ = MonitorDeviceAsync(_monitorCancellation.Token);
+        };
     }
 
     private void SetFooter(string text) => FooterText.Text = text;
@@ -53,7 +81,11 @@ public partial class MainWindow : Window
         PortBox.ItemsSource = DeviceService.AvailablePorts();
         if (PortBox.Items.Count > 0) PortBox.SelectedIndex = 0;
     }
-    private void RefreshPorts_Click(object sender, RoutedEventArgs e) => RefreshPorts();
+    private void RefreshPorts_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshPorts();
+        RequestDeviceScan();
+    }
     private void RefreshEmployees_Click(object sender, RoutedEventArgs e) => RefreshEmployees();
     private void EmployeeSearch_Changed(object sender, TextChangedEventArgs e) { if (IsLoaded) RefreshEmployees(); }
     private void FilterAttendance_Click(object sender, RoutedEventArgs e) => RefreshAttendance();
@@ -161,19 +193,244 @@ public partial class MainWindow : Window
         _db.ArchiveEmployee(selected.Id); RefreshEmployees(); RefreshDashboard();
     }
 
-    private async void ConnectDevice_Click(object sender, RoutedEventArgs e)
+    private void ConnectDevice_Click(object sender, RoutedEventArgs e)
     {
-        if (PortBox.SelectedItem is not string port) { MessageBox.Show("هیچ پورت COM انتخاب نشده است."); return; }
-        try
-        {
-            _device.Connect(port);
-            await Task.Delay(1500);
-            await _device.PingAsync();
-            SetFooter("فرمان بررسی دستگاه ارسال شد؛ وضعیت از پیام ready مشخص می‌شود.");
-        }
-        catch (Exception ex) { MessageBox.Show("اتصال انجام نشد: " + ex.Message, "اتصال دستگاه", MessageBoxButton.OK, MessageBoxImage.Error); }
+        RefreshPorts();
+        RequestDeviceScan();
+        SetFooter("جست‌وجوی خودکار پورت دستگاه درخواست شد.");
     }
-    private void DisconnectDevice_Click(object sender, RoutedEventArgs e) => _device.Disconnect();
+
+    private void RequestDeviceScan()
+    {
+        if (_scanRequested.CurrentCount == 0)
+        {
+            try { _scanRequested.Release(); } catch (SemaphoreFullException) { }
+        }
+    }
+
+    private async Task MonitorDeviceAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (!_device.IsConnected)
+                {
+                    await ScanSerialPortsAsync(cancellationToken);
+                }
+                else if (!_deviceOperationInProgress)
+                {
+                    if (_device.IsReady)
+                    {
+                        var responsive = await _device.ProbeAsync(TimeSpan.FromSeconds(5), cancellationToken);
+                        if (!responsive)
+                        {
+                            _device.Disconnect();
+                            SetSearchingState();
+                        }
+                    }
+                    else
+                    {
+                        var lastMessage = _device.LastMessageUtc;
+                        if (!lastMessage.HasValue || DateTime.UtcNow - lastMessage.Value > TimeSpan.FromSeconds(10))
+                        {
+                            _device.Disconnect();
+                            SetSearchingState();
+                        }
+                    }
+                }
+
+                var intervalSeconds = _deviceOperationInProgress ? 2 : (_device.IsConnected ? 8 : 3);
+                await _scanRequested.WaitAsync(TimeSpan.FromSeconds(intervalSeconds), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    DeviceDetails.Text = "پایش خودکار دستگاه با خطا روبه‌رو شد: " + ex.Message;
+                    AddLog(DeviceDetails.Text);
+                }));
+                await Task.Delay(2000, cancellationToken);
+            }
+        }
+    }
+
+    private async Task ScanSerialPortsAsync(CancellationToken cancellationToken)
+    {
+        string[] ports;
+        try { ports = DeviceService.AvailablePorts(); }
+        catch { ports = Array.Empty<string>(); }
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var selected = PortBox.SelectedItem as string;
+            PortBox.ItemsSource = ports;
+            if (selected is not null && ports.Contains(selected, StringComparer.OrdinalIgnoreCase))
+                PortBox.SelectedItem = selected;
+            else if (ports.Length > 0)
+                PortBox.SelectedIndex = 0;
+        }));
+
+        if (ports.Length == 0)
+        {
+            SetSearchingState();
+            return;
+        }
+
+        foreach (var port in ports)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_device.IsConnected) return;
+            try
+            {
+                var identified = await _device.ConnectAndIdentifyAsync(
+                    port, TimeSpan.FromSeconds(4), cancellationToken);
+                if (identified)
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        PortBox.SelectedItem = port;
+                        DeviceDetails.Text = $"دستگاه ESP32 روی {port} شناسایی شد؛ وضعیت حسگر در حال بررسی است.";
+                        SetFooter($"دستگاه روی {port} شناسایی شد.");
+                    }));
+                    return;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                _device.Disconnect(notify: false);
+            }
+        }
+
+        if (!_device.IsConnected) SetSearchingState();
+    }
+
+    private void SetSearchingState()
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_device.IsConnected) return;
+            DeviceDot.Fill = Brushes.Orange;
+            DeviceStatusText.Text = "در جست‌وجوی دستگاه";
+            DeviceDetails.Text = "دستگاه متصل نیست. برنامه به‌صورت خودکار پورت‌های سریال را بررسی می‌کند و پس از اتصال USB دوباره تلاش خواهد کرد.";
+            SetFooter("در انتظار اتصال خودکار ESP32...");
+        }));
+    }
+
+    private void CreateTrayIcon()
+    {
+        _trayMenu = new Forms.ContextMenuStrip();
+        _trayMenu.Items.Add("باز کردن پنجره", null, (_, _) =>
+            Dispatcher.BeginInvoke(new Action(ShowFromTray)));
+        _trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        _autoStartMenuItem = new Forms.ToolStripMenuItem("اجرای خودکار با ورود به ویندوز")
+        {
+            Checked = IsAutoStartEnabled(),
+            CheckOnClick = false
+        };
+        _autoStartMenuItem.Click += (_, _) =>
+        {
+            var enable = !_autoStartMenuItem.Checked;
+            try
+            {
+                SetAutoStartEnabled(enable);
+                _autoStartMenuItem.Checked = enable;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("تغییر تنظیم اجرای خودکار انجام نشد: " + ex.Message);
+            }
+        };
+        _trayMenu.Items.Add(_autoStartMenuItem);
+        _trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        _trayMenu.Items.Add("خروج کامل از برنامه", null, (_, _) =>
+            Dispatcher.BeginInvoke(new Action(ExitApplication)));
+
+        _trayIcon = new Forms.NotifyIcon
+        {
+            Icon = System.Drawing.SystemIcons.Application,
+            Visible = true,
+            Text = "Lyra HR | حضور و غیاب",
+            ContextMenuStrip = _trayMenu
+        };
+        _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
+    }
+
+    private void ShowFromTray()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        ShowInTaskbar = true;
+        Activate();
+        _closeNoticeShown = false;
+    }
+
+    private void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_exitRequested) return;
+        e.Cancel = true;
+        Hide();
+        ShowInTaskbar = false;
+        if (!_closeNoticeShown)
+        {
+            _trayIcon?.ShowBalloonTip(2200, "Lyra HR", "برنامه همچنان در پس‌زمینه فعال است و ثبت تردد را ادامه می‌دهد.", Forms.ToolTipIcon.Info);
+            _closeNoticeShown = true;
+        }
+    }
+
+    private bool IsAutoStartEnabled()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(AutoStartRegistryPath, writable: false);
+        return !string.IsNullOrWhiteSpace(key?.GetValue(AutoStartValueName) as string);
+    }
+
+    private static void SetAutoStartEnabled(bool enabled)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(AutoStartRegistryPath, writable: true)
+            ?? throw new InvalidOperationException("کلید اجرای خودکار ویندوز در دسترس نیست.");
+        if (enabled)
+        {
+            var executable = Process.GetCurrentProcess().MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(executable))
+                throw new InvalidOperationException("مسیر فایل اجرایی برنامه پیدا نشد.");
+            key.SetValue(AutoStartValueName, $"\\"{executable}\\"");
+        }
+        else
+        {
+            key.DeleteValue(AutoStartValueName, throwOnMissingValue: false);
+        }
+    }
+
+    private void ExitApplication()
+    {
+        if (_exitRequested) return;
+        _exitRequested = true;
+        _monitorCancellation.Cancel();
+        _device.Dispose();
+        DisposeTrayIcon();
+        Close();
+        Application.Current.Shutdown();
+    }
+
+    private void DisposeTrayIcon()
+    {
+        if (_trayIcon is not null)
+        {
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+            _trayIcon = null;
+        }
+        _trayMenu?.Dispose();
+        _trayMenu = null;
+    }
     private void Device_StatusChanged(object? sender, string message)
     {
         Dispatcher.BeginInvoke(new Action(() => { DeviceDetails.Text = message; AddLog(message); SetFooter(message); }));
@@ -186,7 +443,12 @@ public partial class MainWindow : Window
     {
         switch (m.Event)
         {
-            case "boot": DeviceDetails.Text = m.Message ?? "ESP32 در حال راه‌اندازی"; AddLog("راه‌اندازی دستگاه"); break;
+            case "boot":
+                DeviceDot.Fill = Brushes.Goldenrod;
+                DeviceStatusText.Text = "دستگاه شناسایی شد";
+                DeviceDetails.Text = m.Message ?? "ESP32 در حال راه‌اندازی است.";
+                AddLog("راه‌اندازی دستگاه");
+                break;
             case "ready":
                 _deviceCapacity = m.Capacity;
                 _commandReaderAvailable = m.CommandReader == true;
@@ -194,7 +456,11 @@ public partial class MainWindow : Window
                 DeviceDetails.Text = $"آماده | ظرفیت: {m.Capacity} | قالب ذخیره‌شده: {m.TemplateCount} | Baud: {m.BaudRate} | کانال فرمان: {(m.CommandReader == true ? "فعال" : "غیرفعال")}";
                 AddLog(DeviceDetails.Text); break;
             case "sensor_error": case "sensor_warning": case "command_error":
-                DeviceDot.Fill = Brushes.Orange; DeviceDetails.Text = m.Message ?? m.Event; AddLog(DeviceDetails.Text); break;
+                DeviceDot.Fill = Brushes.Orange;
+                DeviceStatusText.Text = "خطای حسگر / فرمان";
+                DeviceDetails.Text = m.Message ?? m.Event;
+                AddLog(DeviceDetails.Text);
+                break;
             case "fingerprint":
                 if (m.Id.HasValue) ProcessFingerprint(m.Id.Value, m.Confidence ?? 0);
                 break;
@@ -202,6 +468,7 @@ public partial class MainWindow : Window
             case "enroll_started": EnrollmentStatus.Text = $"ثبت اثر انگشت با شناسه {m.Id} آغاز شد."; AddLog(EnrollmentStatus.Text); break;
             case "enroll_progress": EnrollmentStatus.Text = m.Message ?? m.Stage ?? "در حال ثبت..."; AddLog(EnrollmentStatus.Text); break;
             case "enroll_success":
+                _deviceOperationInProgress = false;
                 if (_enrollingEmployee is not null && m.Id.HasValue)
                 {
                     _enrollingEmployee.FingerprintId = m.Id.Value;
@@ -210,8 +477,14 @@ public partial class MainWindow : Window
                     _enrollingEmployee = null;
                 }
                 AddLog(m.Message ?? "ثبت اثر انگشت موفق"); break;
-            case "enroll_error": EnrollmentStatus.Text = "ثبت ناموفق: " + m.Message; _enrollingEmployee = null; AddLog(EnrollmentStatus.Text); break;
+            case "enroll_error":
+                _deviceOperationInProgress = false;
+                EnrollmentStatus.Text = "ثبت ناموفق: " + m.Message;
+                _enrollingEmployee = null;
+                AddLog(EnrollmentStatus.Text);
+                break;
             case "delete_success":
+                _deviceOperationInProgress = false;
                 if (m.Id.HasValue)
                 {
                     var emp = _db.GetEmployees().FirstOrDefault(x => x.FingerprintId == m.Id.Value);
@@ -219,7 +492,11 @@ public partial class MainWindow : Window
                     EnrollmentStatus.Text = $"شناسه {m.Id} از حسگر حذف شد.";
                 }
                 AddLog(EnrollmentStatus.Text); break;
-            case "delete_error": EnrollmentStatus.Text = "حذف ناموفق: " + m.Message; AddLog(EnrollmentStatus.Text); break;
+            case "delete_error":
+                _deviceOperationInProgress = false;
+                EnrollmentStatus.Text = "حذف ناموفق: " + m.Message;
+                AddLog(EnrollmentStatus.Text);
+                break;
         }
     }
 
@@ -252,8 +529,9 @@ public partial class MainWindow : Window
         }
         if (MessageBox.Show($"اثر انگشت کارمند {employee.FullName} با شناسه {id} ثبت شود؟ اگر این شناسه در حسگر متعلق به فرد دیگری باشد، ممکن است جایگزین شود.", "تأیید ثبت اثر انگشت", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         _enrollingEmployee = employee;
+        _deviceOperationInProgress = true;
         try { await _device.EnrollAsync(id.Value); EnrollmentStatus.Text = "فرمان ثبت ارسال شد؛ مراحل را روی حسگر دنبال کنید."; }
-        catch (Exception ex) { _enrollingEmployee = null; MessageBox.Show(ex.Message); }
+        catch (Exception ex) { _deviceOperationInProgress = false; _enrollingEmployee = null; MessageBox.Show(ex.Message); }
     }
     private async void DeleteFingerprint_Click(object sender, RoutedEventArgs e)
     {
@@ -261,8 +539,9 @@ public partial class MainWindow : Window
         if (!_commandReaderAvailable) { MessageBox.Show("کانال دریافت فرمان در Firmware فعال نیست."); return; }
         if (EmployeesGrid.SelectedItem is not Employee employee || !employee.FingerprintId.HasValue) { MessageBox.Show("کارمند انتخاب‌شده شناسه اثر انگشت ندارد."); return; }
         if (MessageBox.Show($"اثر انگشت {employee.FullName} با شناسه {employee.FingerprintId} از حسگر حذف شود؟", "تأیید حذف", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        _deviceOperationInProgress = true;
         try { await _device.DeleteAsync(employee.FingerprintId.Value); EnrollmentStatus.Text = "فرمان حذف ارسال شد؛ منتظر تأیید حسگر..."; }
-        catch (Exception ex) { MessageBox.Show(ex.Message); }
+        catch (Exception ex) { _deviceOperationInProgress = false; MessageBox.Show(ex.Message); }
     }
 
     private void ManualAttendance_Click(object sender, RoutedEventArgs e)
