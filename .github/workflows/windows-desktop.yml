@@ -1,0 +1,58 @@
+name: Lyra HR Windows Desktop
+
+on:
+  push:
+    branches:
+      - feature/windows-desktop-mvp
+  pull_request:
+    branches:
+      - main
+      - docs/attendance-desktop-spec
+    paths:
+      - 'src/**'
+      - 'installer/**'
+      - '.github/workflows/windows-desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore src/LyraHR.Desktop/LyraHR.Desktop.csproj
+
+      - name: Build
+        run: dotnet build src/LyraHR.Desktop/LyraHR.Desktop.csproj --configuration Release --no-restore
+
+      - name: Publish self-contained Windows x64
+        run: dotnet publish src/LyraHR.Desktop/LyraHR.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/publish
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer/LyraHR.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: LyraHR-win-x64
+          path: |
+            artifacts/publish/**
+            artifacts/installer/**
+          if-no-files-found: error
+          retention-days: 30
