@@ -42,8 +42,8 @@
       </DockPanel></TabItem>
       <TabItem Header="حضور و غیاب"><DockPanel Margin="12">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-          <TextBlock Text="از تاریخ" VerticalAlignment="Center"/><DatePicker x:Name="FromDate" SelectedDate="{x:Static sys:DateTime.Today}" xmlns:sys="clr-namespace:System;assembly=mscorlib"/>
-          <TextBlock Text="تا تاریخ" VerticalAlignment="Center"/><DatePicker x:Name="ToDate" SelectedDate="{x:Static sys:DateTime.Today}" xmlns:sys="clr-namespace:System;assembly=mscorlib"/>
+          <TextBlock Text="از تاریخ" VerticalAlignment="Center"/><DatePicker x:Name="FromDate"/>
+          <TextBlock Text="تا تاریخ" VerticalAlignment="Center"/><DatePicker x:Name="ToDate"/>
           <TextBox x:Name="AttendanceSearchBox" Width="180" ToolTip="نام یا شماره پرسنلی"/>
           <Button Content="اعمال فیلتر" Click="FilterAttendance_Click"/>
           <Button Content="ثبت دستی" Click="ManualAttendance_Click"/>
