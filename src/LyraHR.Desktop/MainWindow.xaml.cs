@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FromDate.SelectedDate = DateTime.Today;
+        ToDate.SelectedDate = DateTime.Today;
         DatabaseText.Text = "پایگاه داده: " + _db.DatabasePath;
         _device.MessageReceived += Device_MessageReceived;
         _device.StatusChanged += Device_StatusChanged;
