@@ -24,6 +24,9 @@
 - Work-hours report export to CSV and XLSX; raw event exports remain available.
 - SQLite backup with WAL checkpoint.
 - Windows x64 self-contained publish and Inno Setup per-user installer workflow.
+- Optional per-user auto-start at Windows sign-in (enabled by default in the installer and configurable from the tray menu).
+- Persistent System Tray mode: closing the window hides it without terminating attendance capture; full exit is an explicit tray-menu action.
+- Automatic ESP32 COM-port discovery, periodic ready/ping health checks, and unattended reconnection after USB disconnect/reconnect.
 
 ## Work-hours calculation rules
 
@@ -38,7 +41,7 @@ It restores, builds, publishes a self-contained win-x64 app, creates the install
 ## Not yet implemented
 
 - Real hardware acceptance on the exact ESP32 + MicroPython + AS608 board.
-- Automatic reconnect orchestration and robust command correlation/timeouts.
+- Robust command correlation IDs/timeouts and sensor-side ID inventory/reconciliation.
 - Device-side fingerprint slot inventory/reconciliation.
 - Employee bulk import.
 - Shift calendars, overnight shifts, grace periods, late/early/absence/overtime calculations.
@@ -51,3 +54,8 @@ It restores, builds, publishes a self-contained win-x64 app, creates the install
 ## Operational caution
 
 The firmware does not label fingerprint matches as Entry or Exit. The current desktop MVP infers direction using an alternating rule. Do not rely on this inference for payroll or legal timekeeping until shifts, exceptions, correction controls, and hardware acceptance tests are complete.
+
+
+## Background service behavior
+
+The application starts at the signed-in Windows user's session when the installer startup task is enabled. Closing the window keeps the process alive in the notification area; select the tray menu's full-exit action to terminate it. COM-port discovery and reconnection run automatically in the background. Hardware disconnect/reconnect behavior still requires validation on the actual ESP32 + AS608 setup.
