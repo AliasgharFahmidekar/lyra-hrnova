@@ -218,9 +218,25 @@ public partial class MainWindow : Window
                 {
                     await ScanSerialPortsAsync(cancellationToken);
                 }
-                else if (!_deviceOperationInProgress)
+                else
                 {
-                    if (_device.IsReady)
+                    var activePort = _device.PortName;
+                    var availablePorts = DeviceService.AvailablePorts();
+                    if (!string.IsNullOrWhiteSpace(activePort) &&
+                        !availablePorts.Contains(activePort, StringComparer.OrdinalIgnoreCase))
+                    {
+                        _device.Disconnect();
+                        _deviceOperationInProgress = false;
+                        _enrollingEmployee = null;
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            EnrollmentStatus.Text = "ارتباط هنگام عملیات قطع شد؛ عملیات متوقف شد و دستگاه دوباره جست‌وجو می‌شود.";
+                        }));
+                        SetSearchingState();
+                    }
+                    else if (!_deviceOperationInProgress)
+                    {
+                        if (_device.IsReady)
                     {
                         var responsive = await _device.ProbeAsync(TimeSpan.FromSeconds(5), cancellationToken);
                         if (!responsive)
@@ -237,6 +253,7 @@ public partial class MainWindow : Window
                             _device.Disconnect();
                             SetSearchingState();
                         }
+                    }
                     }
                 }
 
@@ -444,6 +461,7 @@ public partial class MainWindow : Window
         switch (m.Event)
         {
             case "boot":
+                _commandReaderAvailable = false;
                 DeviceDot.Fill = System.Windows.Media.Brushes.Goldenrod;
                 DeviceStatusText.Text = "دستگاه شناسایی شد";
                 DeviceDetails.Text = m.Message ?? "ESP32 در حال راه‌اندازی است.";
