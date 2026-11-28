@@ -1,84 +1,282 @@
-<Window x:Class="LyraHR.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Lyra HR | مدیریت حضور و غیاب" Width="1280" Height="820" MinWidth="1000" MinHeight="650" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="#F1F5F9">
-  <DockPanel>
-    <Border DockPanel.Dock="Top" Background="#111827" Padding="18,12">
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <StackPanel><TextBlock Text="LYRA HR" Foreground="White" FontSize="21" FontWeight="Bold"/><TextBlock Text="سامانه مدیریت منابع انسانی و حضور و غیاب" Foreground="#CBD5E1" FontSize="12"/></StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Ellipse x:Name="DeviceDot" Width="9" Height="9" Fill="#F59E0B" Margin="0,0,8,0"/><TextBlock x:Name="DeviceStatusText" Text="دستگاه متصل نیست" Foreground="White" VerticalAlignment="Center"/></StackPanel>
+<Window x:Class="LyraHR.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lyra HR | مدیریت منابع انسانی" Width="1400" Height="900" MinWidth="1120" MinHeight="720"
+        WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="#F4F6FC"
+        FontFamily="Segoe UI" Foreground="#172033">
+  <Window.Resources>
+    <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#4F46E5" Offset="0"/>
+      <GradientStop Color="#2563EB" Offset="0.55"/>
+      <GradientStop Color="#06B6D4" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PurpleGradient" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#7C3AED" Offset="0"/><GradientStop Color="#4F46E5" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GreenGradient" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#059669" Offset="0"/><GradientStop Color="#14B8A6" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="OrangeGradient" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#EA580C" Offset="0"/><GradientStop Color="#F59E0B" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#718096"/>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="15,9"/><Setter Property="Margin" Value="4"/>
+      <Setter Property="Background" Value="#EEF2FF"/><Setter Property="Foreground" Value="#3730A3"/>
+      <Setter Property="BorderThickness" Value="0"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonBorder" Property="Opacity" Value="0.86"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="ButtonBorder" Property="Opacity" Value="0.72"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="5"/>
+      <Setter Property="BorderBrush" Value="#DCE3F0"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Background" Value="#FFFFFF"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Padding" Value="8,6"/><Setter Property="Margin" Value="5"/>
+      <Setter Property="BorderBrush" Value="#DCE3F0"/><Setter Property="Background" Value="White"/>
+      <Setter Property="MinHeight" Value="36"/>
+    </Style>
+    <Style TargetType="DatePicker">
+      <Setter Property="Margin" Value="5"/><Setter Property="MinWidth" Value="145"/>
+    </Style>
+    <Style TargetType="DataGrid">
+      <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
+      <Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/>
+      <Setter Property="GridLinesVisibility" Value="None"/><Setter Property="RowBackground" Value="#FFFFFF"/>
+      <Setter Property="AlternatingRowBackground" Value="#F7F9FD"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="White"/><Setter Property="RowHeight" Value="43"/>
+      <Setter Property="ColumnHeaderHeight" Value="45"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="Margin" Value="0,10,0,0"/>
+    </Style>
+    <Style TargetType="DataGridColumnHeader">
+      <Setter Property="Background" Value="#EEF2FF"/><Setter Property="Foreground" Value="#475569"/>
+      <Setter Property="FontWeight" Value="Bold"/><Setter Property="Padding" Value="12,8"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style TargetType="DataGridCell">
+      <Setter Property="Padding" Value="10,5"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="TabItem">
+      <Setter Property="Padding" Value="17,12"/><Setter Property="Margin" Value="3,0"/>
+      <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#64748B"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+        <Border x:Name="TabBorder" Background="Transparent" CornerRadius="11,11,0,0" Padding="{TemplateBinding Padding}">
+          <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="TabBorder" Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="#4338CA"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabBorder" Property="Background" Value="#E9EDFA"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel LastChildFill="True">
+    <Border DockPanel.Dock="Top" Background="{StaticResource BrandGradient}" Padding="24,18">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="LYRA HR" Foreground="White" FontSize="25" FontWeight="Bold" LetterSpacing="2"/>
+          <TextBlock Text="سامانه هوشمند مدیریت منابع انسانی و حضور و غیاب" Foreground="#E0E7FF" FontSize="12" Margin="0,3,0,0"/>
+        </StackPanel>
+        <Border Grid.Column="1" Background="#30FFFFFF" CornerRadius="14" Padding="14,9" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="DeviceDot" Width="9" Height="9" Fill="#FBBF24" Margin="0,0,8,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="DeviceStatusText" Text="دستگاه متصل نیست" Foreground="White" VerticalAlignment="Center" FontWeight="SemiBold"/>
+          </StackPanel>
+        </Border>
       </Grid>
     </Border>
-    <StatusBar DockPanel.Dock="Bottom"><StatusBarItem><TextBlock x:Name="FooterText" Text="آماده"/></StatusBarItem><Separator/><StatusBarItem><TextBlock x:Name="DatabaseText"/></StatusBarItem></StatusBar>
-    <TabControl Margin="14">
-      <TabItem Header="داشبورد"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="16">
-        <TextBlock Text="نمای کلی امروز" FontSize="24" FontWeight="Bold" Margin="4,4,4,16"/>
-        <UniformGrid Columns="3" Margin="0,0,0,16">
-          <Border Background="White" CornerRadius="10" Padding="18" Margin="5"><StackPanel><TextBlock Text="کارمندان فعال" Foreground="#64748B"/><TextBlock x:Name="EmployeesCount" Text="۰" FontSize="32" FontWeight="Bold"/></StackPanel></Border>
-          <Border Background="White" CornerRadius="10" Padding="18" Margin="5"><StackPanel><TextBlock Text="رویدادهای امروز" Foreground="#64748B"/><TextBlock x:Name="TodayCount" Text="۰" FontSize="32" FontWeight="Bold"/></StackPanel></Border>
-          <Border Background="White" CornerRadius="10" Padding="18" Margin="5"><StackPanel><TextBlock Text="افراد دارای ورود امروز" Foreground="#64748B"/><TextBlock x:Name="PresentCount" Text="۰" FontSize="32" FontWeight="Bold"/></StackPanel></Border>
-        </UniformGrid>
-        <TextBlock Text="آخرین ترددها" FontSize="18" FontWeight="SemiBold" Margin="4,8"/>
-        <DataGrid x:Name="RecentGrid" Height="360"><DataGrid.Columns>
-          <DataGridTextColumn Header="زمان" Binding="{Binding Timestamp,StringFormat=yyyy/MM/dd HH:mm:ss}" Width="*"/>
-          <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
-          <DataGridTextColumn Header="نام کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
-          <DataGridTextColumn Header="رویداد" Binding="{Binding EventType}" Width="*"/>
-        </DataGrid.Columns></DataGrid>
-      </StackPanel></ScrollViewer></TabItem>
-      <TabItem Header="کارمندان"><DockPanel Margin="12">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-          <Button Content="＋ کارمند جدید" Click="AddEmployee_Click" Background="#2563EB" Foreground="White"/>
-          <Button Content="ویرایش" Click="EditEmployee_Click"/>
-          <Button Content="بایگانی" Click="ArchiveEmployee_Click"/>
-          <TextBox x:Name="EmployeeSearchBox" Width="260" ToolTip="جست‌وجو..." TextChanged="EmployeeSearch_Changed"/>
-          <Button Content="بارگذاری مجدد" Click="RefreshEmployees_Click"/>
+    <Border DockPanel.Dock="Bottom" Background="#FFFFFF" BorderBrush="#E6EAF2" BorderThickness="0,1,0,0" Padding="14,7">
+      <DockPanel>
+        <TextBlock x:Name="FooterText" Text="آماده" Foreground="#64748B" VerticalAlignment="Center"/>
+        <TextBlock x:Name="DatabaseText" DockPanel.Dock="Left" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+    <TabControl Margin="18,14" Background="Transparent" BorderThickness="0">
+      <TabItem Header="🏠  داشبورد">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="10,18">
+            <TextBlock Text="نمای کلی امروز" FontSize="25" FontWeight="Bold" Foreground="#18233B"/>
+            <TextBlock Text="خلاصه وضعیت حضور و فعالیت کارکنان" Foreground="#718096" Margin="0,4,0,18"/>
+            <UniformGrid Columns="3" Margin="0,0,0,15">
+              <Border Background="{StaticResource BrandGradient}" CornerRadius="17" Padding="22" Margin="6">
+                <StackPanel><TextBlock Text="👥  کارمندان فعال" Foreground="#E0E7FF" FontSize="13"/><TextBlock x:Name="EmployeesCount" Text="۰" Foreground="White" FontSize="36" FontWeight="Bold" Margin="0,8,0,0"/><TextBlock Text="تعداد اعضای تیم" Foreground="#DBEAFE" FontSize="11"/></StackPanel>
+              </Border>
+              <Border Background="{StaticResource GreenGradient}" CornerRadius="17" Padding="22" Margin="6">
+                <StackPanel><TextBlock Text="🕘  رویدادهای امروز" Foreground="#D1FAE5" FontSize="13"/><TextBlock x:Name="TodayCount" Text="۰" Foreground="White" FontSize="36" FontWeight="Bold" Margin="0,8,0,0"/><TextBlock Text="ورود و خروج ثبت‌شده" Foreground="#CCFBF1" FontSize="11"/></StackPanel>
+              </Border>
+              <Border Background="{StaticResource OrangeGradient}" CornerRadius="17" Padding="22" Margin="6">
+                <StackPanel><TextBlock Text="✨  افراد حاضر امروز" Foreground="#FFEDD5" FontSize="13"/><TextBlock x:Name="PresentCount" Text="۰" Foreground="White" FontSize="36" FontWeight="Bold" Margin="0,8,0,0"/><TextBlock Text="کارمند دارای ثبت ورود" Foreground="#FEF3C7" FontSize="11"/></StackPanel>
+              </Border>
+            </UniformGrid>
+            <Border Background="White" CornerRadius="16" Padding="18" Margin="6">
+              <DockPanel>
+                <TextBlock Text="آخرین ترددها" FontSize="17" FontWeight="Bold" Foreground="#25324B" DockPanel.Dock="Top" Margin="2,0,0,8"/>
+                <DataGrid x:Name="RecentGrid" Height="350"><DataGrid.Columns>
+                  <DataGridTextColumn Header="زمان" Binding="{Binding Timestamp,StringFormat=yyyy/MM/dd HH:mm:ss}" Width="*"/>
+                  <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
+                  <DataGridTextColumn Header="نام کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
+                  <DataGridTextColumn Header="رویداد" Binding="{Binding EventType}" Width="*"/>
+                </DataGrid.Columns></DataGrid>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="👥  کارمندان">
+        <DockPanel Margin="12">
+          <Border DockPanel.Dock="Top" Background="White" CornerRadius="14" Padding="12" Margin="0,8,0,8">
+            <StackPanel Orientation="Horizontal">
+              <Button Content="＋  افزودن کارمند" Click="AddEmployee_Click" Background="#4F46E5" Foreground="White"/>
+              <Button Content="✏️  ویرایش" Click="EditEmployee_Click"/>
+              <Button Content="📦  بایگانی" Click="ArchiveEmployee_Click"/>
+              <TextBox x:Name="EmployeeSearchBox" Width="260" ToolTip="جست‌وجوی نام یا شماره پرسنلی" TextChanged="EmployeeSearch_Changed"/>
+              <Button Content="🔄  بروزرسانی" Click="RefreshEmployees_Click"/>
+            </StackPanel>
+          </Border>
+          <Border Background="White" CornerRadius="14" Padding="12">
+            <DataGrid x:Name="EmployeesGrid" SelectionMode="Single"><DataGrid.Columns>
+              <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
+              <DataGridTextColumn Header="نام و نام خانوادگی" Binding="{Binding FullName}" Width="2*"/>
+              <DataGridTextColumn Header="واحد" Binding="{Binding Department}" Width="*"/>
+              <DataGridTextColumn Header="عنوان شغلی" Binding="{Binding JobTitle}" Width="*"/>
+              <DataGridTextColumn Header="اثر انگشت" Binding="{Binding FingerprintId}" Width="*"/>
+              <DataGridTextColumn Header="وضعیت" Binding="{Binding Status}" Width="*"/>
+            </DataGrid.Columns></DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="🕒  ترددها">
+        <DockPanel Margin="12">
+          <Border DockPanel.Dock="Top" Background="White" CornerRadius="14" Padding="10" Margin="0,8,0,8">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="از تاریخ" VerticalAlignment="Center" Foreground="#64748B"/><DatePicker x:Name="FromDate"/>
+              <TextBlock Text="تا تاریخ" VerticalAlignment="Center" Foreground="#64748B"/><DatePicker x:Name="ToDate"/>
+              <TextBox x:Name="AttendanceSearchBox" Width="190" ToolTip="نام یا شماره پرسنلی"/>
+              <Button Content="🔎  اعمال فیلتر" Click="FilterAttendance_Click" Background="#4F46E5" Foreground="White"/>
+              <Button Content="＋  ثبت دستی" Click="ManualAttendance_Click"/>
+            </StackPanel>
+          </Border>
+          <Border Background="White" CornerRadius="14" Padding="12">
+            <DataGrid x:Name="AttendanceGrid"><DataGrid.Columns>
+              <DataGridTextColumn Header="تاریخ و ساعت" Binding="{Binding Timestamp,StringFormat=yyyy/MM/dd HH:mm:ss}" Width="2*"/>
+              <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
+              <DataGridTextColumn Header="کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
+              <DataGridTextColumn Header="نوع" Binding="{Binding EventType}" Width="*"/>
+              <DataGridTextColumn Header="شناسه حسگر" Binding="{Binding FingerprintId}" Width="*"/>
+              <DataGridTextColumn Header="منبع" Binding="{Binding Source}" Width="*"/>
+            </DataGrid.Columns></DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="📊  کارکرد کارکنان">
+        <DockPanel Margin="12">
+          <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="گزارش ساعت کاری هر کارمند" FontSize="23" FontWeight="Bold" Foreground="#1E293B" Margin="5,8,5,3"/>
+            <TextBlock Text="مدت کارکرد از روی جفت‌کردن ساعت ورود و خروج هر نفر محاسبه می‌شود." Foreground="#718096" Margin="5,0,5,10"/>
+            <Border Background="White" CornerRadius="14" Padding="10" Margin="0,0,0,10">
+              <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="دوره گزارش" VerticalAlignment="Center" Foreground="#64748B" Margin="6"/>
+                <ComboBox x:Name="WorkPeriodBox" Width="150" SelectionChanged="WorkPeriod_Changed">
+                  <ComboBoxItem Content="روز جاری"/>
+                  <ComboBoxItem Content="ماه جاری"/>
+                  <ComboBoxItem Content="بازه دلخواه"/>
+                </ComboBox>
+                <TextBlock Text="از" VerticalAlignment="Center" Foreground="#64748B" Margin="5,0"/>
+                <DatePicker x:Name="WorkFromDate"/>
+                <TextBlock Text="تا" VerticalAlignment="Center" Foreground="#64748B" Margin="5,0"/>
+                <DatePicker x:Name="WorkToDate"/>
+                <TextBox x:Name="WorkSearchBox" Width="190" ToolTip="جست‌وجوی کارمند"/>
+                <Button Content="🔎  محاسبه کارکرد" Click="RefreshWorkHours_Click" Background="#4F46E5" Foreground="White"/>
+              </WrapPanel>
+            </Border>
+            <UniformGrid Columns="3" Margin="0,0,0,8">
+              <Border Background="{StaticResource PurpleGradient}" CornerRadius="13" Padding="15" Margin="4">
+                <StackPanel><TextBlock Text="👤  تعداد کارکنان" Foreground="#EDE9FE"/><TextBlock x:Name="WorkTotalEmployeesText" Text="۰" FontSize="27" FontWeight="Bold" Foreground="White"/></StackPanel>
+              </Border>
+              <Border Background="{StaticResource BrandGradient}" CornerRadius="13" Padding="15" Margin="4">
+                <StackPanel><TextBlock Text="⏱  مجموع ساعت افراد" Foreground="#DBEAFE"/><TextBlock x:Name="WorkTotalHoursText" Text="۰۰:۰۰" FontSize="27" FontWeight="Bold" Foreground="White"/></StackPanel>
+              </Border>
+              <Border Background="{StaticResource OrangeGradient}" CornerRadius="13" Padding="15" Margin="4">
+                <StackPanel><TextBlock Text="⚠️  ورودهای بدون خروج" Foreground="#FFEDD5"/><TextBlock x:Name="WorkIncompleteText" Text="۰" FontSize="27" FontWeight="Bold" Foreground="White"/></StackPanel>
+              </Border>
+            </UniformGrid>
+          </StackPanel>
+          <Border Background="White" CornerRadius="14" Padding="12">
+            <DataGrid x:Name="WorkHoursGrid"><DataGrid.Columns>
+              <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
+              <DataGridTextColumn Header="نام کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
+              <DataGridTextColumn Header="واحد" Binding="{Binding Department}" Width="*"/>
+              <DataGridTextColumn Header="روزهای کاری" Binding="{Binding WorkDays}" Width="*"/>
+              <DataGridTextColumn Header="ساعت کارکرد" Binding="{Binding WorkHoursText}" Width="*"/>
+              <DataGridTextColumn Header="ورودهای باز" Binding="{Binding IncompleteEntries}" Width="*"/>
+              <DataGridTextColumn Header="وضعیت" Binding="{Binding StatusText}" Width="*"/>
+            </DataGrid.Columns></DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="🖐️  دستگاه">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="22" MaxWidth="900" HorizontalAlignment="Right">
+            <TextBlock Text="اتصال ESP32 و حسگر AS608" FontSize="23" FontWeight="Bold" Margin="4,4,4,12"/>
+            <Border Background="White" CornerRadius="14" Padding="16">
+              <StackPanel>
+                <TextBlock Text="🔌  پورت سریال" FontWeight="Bold" Margin="4"/>
+                <StackPanel Orientation="Horizontal"><ComboBox x:Name="PortBox" Width="180"/><Button Content="🔄  بروزرسانی پورت‌ها" Click="RefreshPorts_Click"/><Button Content="اتصال" Click="ConnectDevice_Click" Background="#4F46E5" Foreground="White"/><Button Content="قطع اتصال" Click="DisconnectDevice_Click"/></StackPanel>
+                <TextBlock Text="وضعیت دستگاه" FontWeight="SemiBold" Margin="4,18,4,4"/>
+                <TextBlock x:Name="DeviceDetails" Text="برای شروع، برد را با USB وصل کنید." TextWrapping="Wrap" Margin="4"/>
+                <Separator Margin="4,16"/>
+                <TextBlock Text="🖐️  ثبت اثر انگشت برای کارمند انتخاب‌شده" FontSize="17" FontWeight="SemiBold" Margin="4"/>
+                <TextBlock Text="ابتدا کارمند را از فهرست کارمندان انتخاب کنید. شناسه پس از تأیید حسگر ثبت می‌شود." Foreground="#64748B" Margin="4"/>
+                <StackPanel Orientation="Horizontal"><Button Content="شروع ثبت اثر انگشت" Click="Enroll_Click" Background="#4F46E5" Foreground="White"/><Button Content="حذف اثر انگشت از حسگر" Click="DeleteFingerprint_Click"/></StackPanel>
+                <TextBlock x:Name="EnrollmentStatus" Text="آماده" TextWrapping="Wrap" Margin="8,12"/>
+                <Separator Margin="4,16"/>
+                <TextBlock Text="📋  رویدادهای دستگاه" FontSize="17" FontWeight="SemiBold" Margin="4"/>
+                <ListBox x:Name="DeviceLog" Height="190"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="📁  خروجی و پشتیبان">
+        <StackPanel Margin="24" MaxWidth="800" HorizontalAlignment="Right">
+          <TextBlock Text="گزارش‌ها و پشتیبان‌گیری" FontSize="23" FontWeight="Bold" Margin="4,4,4,14"/>
+          <Border Background="White" CornerRadius="14" Padding="18" Margin="4">
+            <StackPanel>
+              <TextBlock Text="📄  خروجی ریز ترددها" FontSize="18" FontWeight="Bold" Margin="4"/>
+              <TextBlock Text="گزارش بر اساس فیلتر تاریخ صفحه ترددها تهیه می‌شود." Foreground="#64748B" Margin="4"/>
+              <StackPanel Orientation="Horizontal"><Button Content="خروجی Excel (XLSX)" Click="ExportExcel_Click" Background="#059669" Foreground="White"/><Button Content="خروجی CSV" Click="ExportCsv_Click"/></StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Background="White" CornerRadius="14" Padding="18" Margin="4">
+            <StackPanel>
+              <TextBlock Text="💾  پشتیبان‌گیری از پایگاه داده" FontSize="18" FontWeight="Bold" Margin="4"/>
+              <TextBlock Text="اطلاعات به‌صورت محلی در پوشه AppData ویندوز ذخیره می‌شود." Foreground="#64748B" Margin="4"/>
+              <Button Content="تهیه نسخه پشتیبان" HorizontalAlignment="Right" Click="Backup_Click" Background="#4F46E5" Foreground="White"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
-        <DataGrid x:Name="EmployeesGrid" SelectionMode="Single"><DataGrid.Columns>
-          <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
-          <DataGridTextColumn Header="نام و نام خانوادگی" Binding="{Binding FullName}" Width="2*"/>
-          <DataGridTextColumn Header="واحد" Binding="{Binding Department}" Width="*"/>
-          <DataGridTextColumn Header="عنوان شغلی" Binding="{Binding JobTitle}" Width="*"/>
-          <DataGridTextColumn Header="اثر انگشت" Binding="{Binding FingerprintId}" Width="*"/>
-          <DataGridTextColumn Header="وضعیت" Binding="{Binding Status}" Width="*"/>
-        </DataGrid.Columns></DataGrid>
-      </DockPanel></TabItem>
-      <TabItem Header="حضور و غیاب"><DockPanel Margin="12">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-          <TextBlock Text="از تاریخ" VerticalAlignment="Center"/><DatePicker x:Name="FromDate"/>
-          <TextBlock Text="تا تاریخ" VerticalAlignment="Center"/><DatePicker x:Name="ToDate"/>
-          <TextBox x:Name="AttendanceSearchBox" Width="180" ToolTip="نام یا شماره پرسنلی"/>
-          <Button Content="اعمال فیلتر" Click="FilterAttendance_Click"/>
-          <Button Content="ثبت دستی" Click="ManualAttendance_Click"/>
-        </StackPanel>
-        <DataGrid x:Name="AttendanceGrid"><DataGrid.Columns>
-          <DataGridTextColumn Header="تاریخ و ساعت" Binding="{Binding Timestamp,StringFormat=yyyy/MM/dd HH:mm:ss}" Width="2*"/>
-          <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
-          <DataGridTextColumn Header="کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
-          <DataGridTextColumn Header="نوع" Binding="{Binding EventType}" Width="*"/>
-          <DataGridTextColumn Header="شناسه حسگر" Binding="{Binding FingerprintId}" Width="*"/>
-          <DataGridTextColumn Header="منبع" Binding="{Binding Source}" Width="*"/>
-        </DataGrid.Columns></DataGrid>
-      </DockPanel></TabItem>
-      <TabItem Header="دستگاه اثر انگشت"><StackPanel Margin="22" MaxWidth="900" HorizontalAlignment="Right">
-        <TextBlock Text="اتصال ESP32 و حسگر AS608" FontSize="22" FontWeight="Bold" Margin="4,4,4,12"/>
-        <TextBlock Text="پورت سریال" Margin="4,2"/><StackPanel Orientation="Horizontal"><ComboBox x:Name="PortBox" Width="180"/><Button Content="به‌روزرسانی پورت‌ها" Click="RefreshPorts_Click"/><Button Content="اتصال" Click="ConnectDevice_Click" Background="#2563EB" Foreground="White"/><Button Content="قطع اتصال" Click="DisconnectDevice_Click"/></StackPanel>
-        <TextBlock Text="وضعیت دستگاه" FontWeight="SemiBold" Margin="4,18,4,4"/><TextBlock x:Name="DeviceDetails" Text="برای شروع، برد را با USB وصل کنید." TextWrapping="Wrap" Margin="4"/>
-        <Separator Margin="4,16"/>
-        <TextBlock Text="ثبت اثر انگشت برای کارمند انتخاب‌شده" FontSize="17" FontWeight="SemiBold" Margin="4"/>
-        <TextBlock Text="ابتدا کارمند را از فهرست کارمندان انتخاب کنید. شناسه باید در حسگر آزاد باشد." Foreground="#64748B" Margin="4"/>
-        <StackPanel Orientation="Horizontal"><Button Content="شروع ثبت اثر انگشت" Click="Enroll_Click" Background="#2563EB" Foreground="White"/><Button Content="حذف اثر انگشت از حسگر" Click="DeleteFingerprint_Click"/></StackPanel>
-        <TextBlock x:Name="EnrollmentStatus" Text="آماده" TextWrapping="Wrap" Margin="8,12"/>
-        <Separator Margin="4,16"/>
-        <TextBlock Text="سجل رویدادهای دستگاه" FontSize="17" FontWeight="SemiBold" Margin="4"/>
-        <ListBox x:Name="DeviceLog" Height="190"/>
-      </StackPanel></TabItem>
-      <TabItem Header="گزارش و خروجی"><StackPanel Margin="24" MaxWidth="800" HorizontalAlignment="Right">
-        <TextBlock Text="خروجی گزارش حضور و غیاب" FontSize="22" FontWeight="Bold" Margin="4,4,4,14"/>
-        <TextBlock Text="گزارش با فیلتر تاریخ فعلی صفحه حضور و غیاب تهیه می‌شود." Foreground="#64748B" Margin="4"/>
-        <StackPanel Orientation="Horizontal"><Button Content="خروجی Excel (XLSX)" Click="ExportExcel_Click" Background="#15803D" Foreground="White"/><Button Content="خروجی CSV" Click="ExportCsv_Click"/></StackPanel>
-        <Separator Margin="4,20"/>
-        <TextBlock Text="پشتیبان‌گیری از پایگاه داده" FontSize="18" FontWeight="SemiBold" Margin="4"/>
-        <Button Content="تهیه نسخه پشتیبان" HorizontalAlignment="Right" Click="Backup_Click"/>
-        <TextBlock Text="فایل پایگاه داده به‌صورت محلی در پوشه AppData ویندوز ذخیره می‌شود." Foreground="#64748B" Margin="4"/>
-      </StackPanel></TabItem>
+      </TabItem>
     </TabControl>
   </DockPanel>
 </Window>
