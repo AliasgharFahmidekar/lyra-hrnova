@@ -44,3 +44,17 @@ public sealed record DeviceMessage(
     [property: JsonPropertyName("command_reader")] bool? CommandReader = null,
     [property: JsonPropertyName("message")] string? Message = null,
     [property: JsonPropertyName("stage")] string? Stage = null);
+
+
+public sealed class WorkHoursRow
+{
+    public string EmployeeNumber { get; set; } = "";
+    public string EmployeeName { get; set; } = "";
+    public string Department { get; set; } = "";
+    public int WorkDays { get; set; }
+    public TimeSpan TotalWork { get; set; }
+    public string WorkHoursText => $"{(int)TotalWork.TotalHours:00}:{TotalWork.Minutes:00}";
+    public int IncompleteEntries { get; set; }
+    public bool IsCurrentlyWorking { get; set; }
+    public string StatusText => IsCurrentlyWorking ? "در حال کار" : IncompleteEntries > 0 ? "نیازمند بررسی" : "تکمیل";
+}
