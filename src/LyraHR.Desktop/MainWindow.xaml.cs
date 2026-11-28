@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
         CreateTrayIcon();
         Closing += MainWindow_Closing;
-        Application.Current.SessionEnding += (_, _) =>
+        System.Windows.Application.Current.SessionEnding += (_, _) =>
         {
             _exitRequested = true;
             _monitorCancellation.Cancel();
@@ -417,7 +417,7 @@ public partial class MainWindow : Window
         _device.Dispose();
         DisposeTrayIcon();
         Close();
-        Application.Current.Shutdown();
+        System.Windows.Application.Current.Shutdown();
     }
 
     private void DisposeTrayIcon()
