@@ -1,0 +1,47 @@
+# Lyra HR — Implementation Status
+
+**Current work branch:** feature/windows-desktop-mvp  
+**Desktop PR:** #2  
+**Build target:** Windows x64, .NET 8 WPF  
+**Status:** MVP foundation implemented; hardware and end-to-end acceptance pending.
+
+## Implemented in the current branch
+
+- WPF application shell with Persian right-to-left layout and dashboard.
+- Local SQLite database under the current Windows user's LocalAppData.
+- Employee create, edit, archive, and search.
+- Fingerprint slot mapping is assigned only after the firmware reports enrollment success; employee form shows the assigned ID read-only.
+- ESP32 serial JSON-lines adapter at 115200 baud.
+- Parsing for the firmware event names and snake_case fields.
+- Device status, ping, fingerprint match, unknown fingerprint, enrollment progress/success/error, and delete success/error.
+- Enrollment and delete controls require an active serial connection and firmware command-reader availability.
+- Entry/Exit is inferred by alternating the last event per employee for the local calendar day.
+- Eight-second duplicate suppression per fingerprint ID.
+- Manual attendance entry with a mandatory reason.
+- Date-filtered attendance list.
+- CSV and XLSX export.
+- SQLite backup with WAL checkpoint.
+- Windows x64 self-contained publish and Inno Setup per-user installer workflow.
+
+## CI
+
+GitHub Actions workflow: .github/workflows/windows-desktop.yml
+
+It restores, builds, publishes a self-contained win-x64 app, creates the installer, and uploads build artifacts. Check the Actions tab and PR #2 for the latest run. A successful CI run proves compilation and packaging, not physical hardware operation.
+
+## Not yet implemented
+
+- Real hardware acceptance on the exact ESP32 + MicroPython + AS608 board.
+- Automatic reconnect orchestration and robust command correlation/timeouts.
+- Device-side fingerprint slot inventory/reconciliation.
+- Employee bulk import.
+- Shift calendars, overnight shifts, grace periods, late/early/absence/overtime calculations.
+- Jalali calendar widgets and PDF report export.
+- Attendance edit/void with before/after audit history.
+- Login, user management, roles and permissions.
+- Backup restore wizard and automated retention policy.
+- Multi-device/network mode.
+
+## Operational caution
+
+The firmware does not label fingerprint matches as Entry or Exit. The current desktop MVP infers direction using an alternating rule. Do not rely on this inference for payroll or legal timekeeping until shifts, exceptions, correction controls, and hardware acceptance tests are complete.
