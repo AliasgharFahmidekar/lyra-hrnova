@@ -3,11 +3,11 @@
 **Current work branch:** feature/windows-desktop-mvp  
 **Desktop PR:** #2  
 **Build target:** Windows x64, .NET 8 WPF  
-**Status:** MVP foundation implemented; hardware and end-to-end acceptance pending.
+**Status:** Per-employee work-hours reporting and visual refresh implemented; latest CI validation pending.
 
 ## Implemented in the current branch
 
-- WPF application shell with Persian right-to-left layout and dashboard.
+- Modern Persian RTL WPF interface with gradient cards, icon labels, rounded surfaces, updated typography, and modernized tables.
 - Local SQLite database under the current Windows user's LocalAppData.
 - Employee create, edit, archive, and search.
 - Fingerprint slot mapping is assigned only after the firmware reports enrollment success; employee form shows the assigned ID read-only.
@@ -18,16 +18,22 @@
 - Entry/Exit is inferred by alternating the last event per employee for the local calendar day.
 - Eight-second duplicate suppression per fingerprint ID.
 - Manual attendance entry with a mandatory reason.
-- Date-filtered attendance list.
-- CSV and XLSX export.
+- Date-filtered attendance event list.
+- Per-employee work-hours report with daily, current-month-to-date, and custom date range selection.
+- Work-hours report shows each employee separately: employee number, name, department, workdays, hours, unmatched entries, and current status.
+- Work-hours report export to CSV and XLSX; raw event exports remain available.
 - SQLite backup with WAL checkpoint.
 - Windows x64 self-contained publish and Inno Setup per-user installer workflow.
+
+## Work-hours calculation rules
+
+Completed Entry→Exit intervals are accumulated for each employee. An unfinished entry from today is displayed as live elapsed time and marked as currently working. Unmatched historical entries are flagged rather than silently counted. Overnight shifts and range-boundary proration are not implemented yet.
 
 ## CI
 
 GitHub Actions workflow: .github/workflows/windows-desktop.yml
 
-It restores, builds, publishes a self-contained win-x64 app, creates the installer, and uploads build artifacts. Check the Actions tab and PR #2 for the latest run. A successful CI run proves compilation and packaging, not physical hardware operation.
+It restores, builds, publishes a self-contained win-x64 app, creates the installer, and uploads build artifacts. A successful CI run proves compilation and packaging, not physical hardware operation.
 
 ## Not yet implemented
 
