@@ -18,7 +18,7 @@
       <StackPanel><TextBlock Text="ایمیل"/><TextBox x:Name="EmailBox"/></StackPanel>
       <StackPanel Grid.Column="1"><TextBlock Text="وضعیت"/><ComboBox x:Name="StatusBox"><ComboBoxItem Content="فعال"/><ComboBoxItem Content="غیرفعال"/></ComboBox></StackPanel>
     </Grid>
-    <StackPanel Grid.Row="5"><TextBlock Text="شناسه اثر انگشت (اختیاری)"/><TextBox x:Name="FingerprintBox"/></StackPanel>
+    <StackPanel Grid.Row="5"><TextBlock Text="شناسه ثبت‌شده اثر انگشت"/><TextBox x:Name="FingerprintBox" IsReadOnly="True" Background="#E2E8F0"/></StackPanel>
     <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,14,0,0">
       <Button Content="ذخیره" IsDefault="True" Click="Save_Click" Background="#2563EB" Foreground="White"/>
       <Button Content="انصراف" IsCancel="True"/>
