@@ -16,16 +16,27 @@ The Windows GitHub Actions workflow builds the app and creates an Inno Setup ins
 
 ## Current MVP features
 
-- Persian RTL WPF desktop shell.
+- Modern Persian RTL WPF desktop UI with gradient dashboard cards, icon-led navigation, rounded panels, and styled data grids.
 - Local SQLite employee and attendance database.
 - Employee create/edit/archive/search.
 - ESP32 JSON-lines serial transport (115200 baud).
 - Device ping/status, fingerprint event processing, enrollment and deletion workflow.
 - Alternating Entry/Exit policy with an 8-second per-fingerprint duplicate guard.
 - Manual attendance entry with a mandatory reason.
-- Date-filtered attendance list.
-- CSV and XLSX export.
+- Date-filtered attendance event list.
+- Per-employee work-hours summary for today, current month-to-date, or a custom date range.
+- Work-hours summary includes employee number, name, department, number of days with completed work sessions, accumulated duration, unmatched entry count, and current-working status.
+- Work-hours summary export to CSV and XLSX; raw attendance event export remains available.
 - SQLite backup.
+
+## Work-hours calculation rules
+
+- For each employee, chronological Entry and Exit events are paired.
+- Completed Entry→Exit intervals are accumulated for that employee; workdays are based on the Entry date.
+- If the selected period includes today and an Entry has no Exit yet, elapsed time up to the current local time is shown and marked as currently working.
+- Unmatched historical entries are not silently converted into hours; they are counted as incomplete and flagged for review.
+- An Exit without a preceding Entry in the selected range is ignored.
+- Overnight shifts crossing the selected range boundary are not yet prorated and require a future shift-aware calculation.
 
 ## Hardware validation still required
 
@@ -34,6 +45,7 @@ The CI build cannot validate the ESP32, MicroPython stdin polling, AS608 UART, f
 ## Current limitations
 
 - Shift schedules, lateness/overtime/absence calculation.
+- Overnight shift pairing and boundary proration.
 - Jalali calendar controls and Persian PDF output.
 - Employee CSV/XLSX import.
 - User login, role-based permissions, and audit-log viewer.
