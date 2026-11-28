@@ -20,7 +20,7 @@ public partial class EmployeeDialog : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         if(string.IsNullOrWhiteSpace(NumberBox.Text)||string.IsNullOrWhiteSpace(FirstBox.Text)||string.IsNullOrWhiteSpace(LastBox.Text))
-        { MessageBox.Show("شماره پرسنلی، نام و نام خانوادگی الزامی است.","اعتبارسنجی",MessageBoxButton.OK,MessageBoxImage.Warning); return; }
+        { System.Windows.MessageBox.Show("شماره پرسنلی، نام و نام خانوادگی الزامی است.","اعتبارسنجی",MessageBoxButton.OK,MessageBoxImage.Warning); return; }
         Result ??= new Employee();
         Result.EmployeeNumber=NumberBox.Text.Trim(); Result.FirstName=FirstBox.Text.Trim(); Result.LastName=LastBox.Text.Trim();
         Result.Department=DepartmentBox.Text.Trim(); Result.JobTitle=JobBox.Text.Trim(); Result.Mobile=MobileBox.Text.Trim();
