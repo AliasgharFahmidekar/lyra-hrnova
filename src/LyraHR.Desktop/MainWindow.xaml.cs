@@ -277,6 +277,51 @@ public partial class MainWindow : Window
         RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
     }
 
+    private List<WorkHoursRow> CurrentWorkHours() =>
+        (WorkHoursGrid.ItemsSource as IEnumerable<WorkHoursRow>)?.ToList() ?? new List<WorkHoursRow>();
+
+    private void ExportWorkHoursCsv_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = CurrentWorkHours();
+        var dialog = new SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.csv" };
+        if (dialog.ShowDialog() != true) return;
+        var sb = new StringBuilder();
+        sb.AppendLine("شماره پرسنلی,نام کارمند,واحد,روزهای کاری,ساعت کارکرد,ورودهای باز,وضعیت");
+        foreach (var x in rows)
+            sb.AppendLine(string.Join(",", new[] { x.EmployeeNumber, x.EmployeeName, x.Department, x.WorkDays.ToString(), x.WorkHoursText, x.IncompleteEntries.ToString(), x.StatusText }.Select(Csv)));
+        File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(true));
+        MessageBox.Show($"گزارش کارکرد {rows.Count} کارمند ذخیره شد.\\n{dialog.FileName}");
+    }
+
+    private void ExportWorkHoursExcel_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = CurrentWorkHours();
+        var dialog = new SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.xlsx" };
+        if (dialog.ShowDialog() != true) return;
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("کارکرد کارکنان");
+        var headers = new[] { "شماره پرسنلی", "نام کارمند", "واحد", "روزهای کاری", "ساعت کارکرد", "ورودهای باز", "وضعیت" };
+        for (var i = 0; i < headers.Length; i++) sheet.Cell(1, i + 1).Value = headers[i];
+        var row = 2;
+        foreach (var x in rows)
+        {
+            sheet.Cell(row, 1).Value = x.EmployeeNumber;
+            sheet.Cell(row, 2).Value = x.EmployeeName;
+            sheet.Cell(row, 3).Value = x.Department;
+            sheet.Cell(row, 4).Value = x.WorkDays;
+            sheet.Cell(row, 5).Value = x.WorkHoursText;
+            sheet.Cell(row, 6).Value = x.IncompleteEntries;
+            sheet.Cell(row, 7).Value = x.StatusText;
+            row++;
+        }
+        sheet.Row(1).Style.Font.Bold = true;
+        sheet.Row(1).Style.Fill.BackgroundColor = XLColor.LightBlue;
+        sheet.SheetView.FreezeRows(1);
+        sheet.Columns().AdjustToContents();
+        workbook.SaveAs(dialog.FileName);
+        MessageBox.Show($"گزارش کارکرد {rows.Count} کارمند ذخیره شد.\\n{dialog.FileName}");
+    }
+
     private List<AttendanceEvent> CurrentReport() => _db.GetAttendance(FromDate.SelectedDate, ToDate.SelectedDate, AttendanceSearchBox.Text);
     private void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
