@@ -103,8 +103,9 @@ public sealed class Database
     public List<AttendanceEvent> GetAttendance(DateTime? from=null, DateTime? to=null, string? search=null)
     {
         using var c=Open(); c.Open(); using var cmd=c.CreateCommand();
-        cmd.CommandText="""SELECT id,employee_id,employee_number,employee_name,fingerprint_id,event_type,timestamp,confidence,source,note FROM attendance_events WHERE (@from='' OR timestamp>=@from) AND (@to='' OR timestamp<=@to) AND (@q='' OR employee_number LIKE @like OR employee_name LIKE @like) ORDER BY timestamp DESC""";
-        cmd.Parameters.AddWithValue("@from",from?.Date.ToString("O")??""); cmd.Parameters.AddWithValue("@to",to?.Date.AddDays(1).AddTicks(-1).ToString("O")??"");
+        cmd.CommandText="""SELECT id,employee_id,employee_number,employee_name,fingerprint_id,event_type,timestamp,confidence,source,note FROM attendance_events WHERE (@from='' OR timestamp>=@from) AND (@to='' OR timestamp<@to) AND (@q='' OR employee_number LIKE @like OR employee_name LIKE @like) ORDER BY timestamp DESC""";
+        cmd.Parameters.AddWithValue("@from",from?.Date.ToString("O")??"");
+        cmd.Parameters.AddWithValue("@to",to?.Date.AddDays(1).ToString("O")??"");
         cmd.Parameters.AddWithValue("@q",search??""); cmd.Parameters.AddWithValue("@like","%"+(search??"")+"%");
         using var r=cmd.ExecuteReader(); var list=new List<AttendanceEvent>();
         while(r.Read()) list.Add(new AttendanceEvent { Id=r.GetInt64(0),EmployeeId=r.GetInt64(1),EmployeeNumber=r.GetString(2),EmployeeName=r.GetString(3),FingerprintId=r.GetInt32(4),EventType=r.GetString(5),Timestamp=DateTime.Parse(r.GetString(6)),Confidence=r.GetInt32(7),Source=r.GetString(8),Note=r.GetString(9) });
@@ -114,15 +115,27 @@ public sealed class Database
     public string LastEventType(long employeeId)
     {
         using var c=Open(); c.Open(); using var cmd=c.CreateCommand();
-        cmd.CommandText="SELECT event_type FROM attendance_events WHERE employee_id=@id AND date(timestamp)=date('now','localtime') ORDER BY timestamp DESC LIMIT 1";
-        cmd.Parameters.AddWithValue("@id",employeeId); return cmd.ExecuteScalar()?.ToString()??"";
+        cmd.CommandText="SELECT event_type FROM attendance_events WHERE employee_id=@id AND timestamp>=@start AND timestamp<@end ORDER BY timestamp DESC LIMIT 1";
+        cmd.Parameters.AddWithValue("@id",employeeId);
+        cmd.Parameters.AddWithValue("@start",DateTime.Today.ToString("O"));
+        cmd.Parameters.AddWithValue("@end",DateTime.Today.AddDays(1).ToString("O"));
+        return cmd.ExecuteScalar()?.ToString()??"";
     }
 
     public (int Employees,int Today,int Present) GetDashboard()
     {
         using var c=Open(); c.Open(); using var cmd=c.CreateCommand();
-        cmd.CommandText="SELECT (SELECT COUNT(*) FROM employees WHERE status='فعال'),(SELECT COUNT(*) FROM attendance_events WHERE date(timestamp)=date('now','localtime')),(SELECT COUNT(DISTINCT employee_id) FROM attendance_events WHERE event_type='ورود' AND date(timestamp)=date('now','localtime'))";
+        cmd.CommandText="SELECT (SELECT COUNT(*) FROM employees WHERE status='فعال'),(SELECT COUNT(*) FROM attendance_events WHERE timestamp>=@start AND timestamp<@end),(SELECT COUNT(DISTINCT employee_id) FROM attendance_events WHERE event_type='ورود' AND timestamp>=@start AND timestamp<@end)";
+        cmd.Parameters.AddWithValue("@start",DateTime.Today.ToString("O"));
+        cmd.Parameters.AddWithValue("@end",DateTime.Today.AddDays(1).ToString("O"));
         using var r=cmd.ExecuteReader(); r.Read(); return (r.GetInt32(0),r.GetInt32(1),r.GetInt32(2));
+    }
+
+    public void BackupTo(string destination)
+    {
+        using var c=Open(); c.Open(); using var cmd=c.CreateCommand();
+        cmd.CommandText="PRAGMA wal_checkpoint(FULL);"; cmd.ExecuteNonQuery();
+        File.Copy(DatabasePath,destination,true);
     }
 
     public void Audit(string action,string details)
