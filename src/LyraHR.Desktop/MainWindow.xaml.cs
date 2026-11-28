@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         if (WorkHoursGrid is null || WorkFromDate.SelectedDate is null || WorkToDate.SelectedDate is null) return;
         var from = WorkFromDate.SelectedDate.Value.Date;
         var to = WorkToDate.SelectedDate.Value.Date;
-        if (to < from) { MessageBox.Show("تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد."); return; }
+        if (to < from) { System.Windows.MessageBox.Show("تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد."); return; }
 
         var employees = _db.GetEmployees(WorkSearchBox.Text);
         var events = _db.GetAttendance(from, to).OrderBy(x => x.Timestamp).ToList();
@@ -176,20 +176,20 @@ public partial class MainWindow : Window
         var dialog = new EmployeeDialog { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
         try { _db.SaveEmployee(dialog.Result); RefreshEmployees(); RefreshDashboard(); RefreshWorkHours(); SetFooter("کارمند ذخیره شد."); }
-        catch (Exception ex) { MessageBox.Show("ذخیره کارمند انجام نشد: " + ex.Message); }
+        catch (Exception ex) { System.Windows.MessageBox.Show("ذخیره کارمند انجام نشد: " + ex.Message); }
     }
     private void EditEmployee_Click(object sender, RoutedEventArgs e)
     {
-        if (EmployeesGrid.SelectedItem is not Employee selected) { MessageBox.Show("ابتدا یک کارمند انتخاب کنید."); return; }
+        if (EmployeesGrid.SelectedItem is not Employee selected) { System.Windows.MessageBox.Show("ابتدا یک کارمند انتخاب کنید."); return; }
         var dialog = new EmployeeDialog(selected) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
         try { _db.SaveEmployee(dialog.Result); RefreshEmployees(); RefreshDashboard(); RefreshWorkHours(); }
-        catch (Exception ex) { MessageBox.Show("ذخیره تغییرات انجام نشد: " + ex.Message); }
+        catch (Exception ex) { System.Windows.MessageBox.Show("ذخیره تغییرات انجام نشد: " + ex.Message); }
     }
     private void ArchiveEmployee_Click(object sender, RoutedEventArgs e)
     {
-        if (EmployeesGrid.SelectedItem is not Employee selected) { MessageBox.Show("ابتدا یک کارمند انتخاب کنید."); return; }
-        if (MessageBox.Show($"کارمند {selected.FullName} بایگانی شود؟ سوابق حضور و غیاب حفظ می‌شود.", "تأیید", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (EmployeesGrid.SelectedItem is not Employee selected) { System.Windows.MessageBox.Show("ابتدا یک کارمند انتخاب کنید."); return; }
+        if (System.Windows.MessageBox.Show($"کارمند {selected.FullName} بایگانی شود؟ سوابق حضور و غیاب حفظ می‌شود.", "تأیید", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         _db.ArchiveEmployee(selected.Id); RefreshEmployees(); RefreshDashboard();
     }
 
@@ -318,7 +318,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(new Action(() =>
         {
             if (_device.IsConnected) return;
-            DeviceDot.Fill = Brushes.Orange;
+            DeviceDot.Fill = System.Windows.Media.Brushes.Orange;
             DeviceStatusText.Text = "در جست‌وجوی دستگاه";
             DeviceDetails.Text = "دستگاه متصل نیست. برنامه به‌صورت خودکار پورت‌های سریال را بررسی می‌کند و پس از اتصال USB دوباره تلاش خواهد کرد.";
             SetFooter("در انتظار اتصال خودکار ESP32...");
@@ -346,7 +346,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                MessageBox.Show("تغییر تنظیم اجرای خودکار انجام نشد: " + ex.Message);
+                System.Windows.MessageBox.Show("تغییر تنظیم اجرای خودکار انجام نشد: " + ex.Message);
             }
         };
         _trayMenu.Items.Add(_autoStartMenuItem);
@@ -444,7 +444,7 @@ public partial class MainWindow : Window
         switch (m.Event)
         {
             case "boot":
-                DeviceDot.Fill = Brushes.Goldenrod;
+                DeviceDot.Fill = System.Windows.Media.Brushes.Goldenrod;
                 DeviceStatusText.Text = "دستگاه شناسایی شد";
                 DeviceDetails.Text = m.Message ?? "ESP32 در حال راه‌اندازی است.";
                 AddLog("راه‌اندازی دستگاه");
@@ -452,11 +452,11 @@ public partial class MainWindow : Window
             case "ready":
                 _deviceCapacity = m.Capacity;
                 _commandReaderAvailable = m.CommandReader == true;
-                DeviceDot.Fill = Brushes.LimeGreen; DeviceStatusText.Text = "دستگاه آماده";
+                DeviceDot.Fill = System.Windows.Media.Brushes.LimeGreen; DeviceStatusText.Text = "دستگاه آماده";
                 DeviceDetails.Text = $"آماده | ظرفیت: {m.Capacity} | قالب ذخیره‌شده: {m.TemplateCount} | Baud: {m.BaudRate} | کانال فرمان: {(m.CommandReader == true ? "فعال" : "غیرفعال")}";
                 AddLog(DeviceDetails.Text); break;
             case "sensor_error": case "sensor_warning": case "command_error":
-                DeviceDot.Fill = Brushes.Orange;
+                DeviceDot.Fill = System.Windows.Media.Brushes.Orange;
                 DeviceStatusText.Text = "خطای حسگر / فرمان";
                 DeviceDetails.Text = m.Message ?? m.Event;
                 AddLog(DeviceDetails.Text);
@@ -516,38 +516,38 @@ public partial class MainWindow : Window
 
     private async void Enroll_Click(object sender, RoutedEventArgs e)
     {
-        if (!_device.IsConnected) { MessageBox.Show("ابتدا به ESP32 متصل شوید."); return; }
-        if (!_commandReaderAvailable) { MessageBox.Show("کانال دریافت فرمان در Firmware فعال نیست. ابتدا وضعیت ready و command_reader را بررسی کنید."); return; }
-        if (EmployeesGrid.SelectedItem is not Employee employee) { MessageBox.Show("ابتدا کارمند را از فهرست انتخاب کنید."); return; }
-        if (employee.Status != "فعال") { MessageBox.Show("برای کارمند غیرفعال امکان ثبت اثر انگشت وجود ندارد."); return; }
+        if (!_device.IsConnected) { System.Windows.MessageBox.Show("ابتدا به ESP32 متصل شوید."); return; }
+        if (!_commandReaderAvailable) { System.Windows.MessageBox.Show("کانال دریافت فرمان در Firmware فعال نیست. ابتدا وضعیت ready و command_reader را بررسی کنید."); return; }
+        if (EmployeesGrid.SelectedItem is not Employee employee) { System.Windows.MessageBox.Show("ابتدا کارمند را از فهرست انتخاب کنید."); return; }
+        if (employee.Status != "فعال") { System.Windows.MessageBox.Show("برای کارمند غیرفعال امکان ثبت اثر انگشت وجود ندارد."); return; }
         var id = employee.FingerprintId;
         if (!id.HasValue)
         {
             var used = _db.GetEmployees().Where(x => x.FingerprintId.HasValue).Select(x => x.FingerprintId!.Value).ToHashSet();
             id = Enumerable.Range(0, _deviceCapacity ?? 300).FirstOrDefault(x => !used.Contains(x));
-            if (used.Contains(id.Value)) { MessageBox.Show("شناسه آزاد در محدوده ظرفیت پیدا نشد."); return; }
+            if (used.Contains(id.Value)) { System.Windows.MessageBox.Show("شناسه آزاد در محدوده ظرفیت پیدا نشد."); return; }
         }
-        if (MessageBox.Show($"اثر انگشت کارمند {employee.FullName} با شناسه {id} ثبت شود؟ اگر این شناسه در حسگر متعلق به فرد دیگری باشد، ممکن است جایگزین شود.", "تأیید ثبت اثر انگشت", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (System.Windows.MessageBox.Show($"اثر انگشت کارمند {employee.FullName} با شناسه {id} ثبت شود؟ اگر این شناسه در حسگر متعلق به فرد دیگری باشد، ممکن است جایگزین شود.", "تأیید ثبت اثر انگشت", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         _enrollingEmployee = employee;
         _deviceOperationInProgress = true;
         try { await _device.EnrollAsync(id.Value); EnrollmentStatus.Text = "فرمان ثبت ارسال شد؛ مراحل را روی حسگر دنبال کنید."; }
-        catch (Exception ex) { _deviceOperationInProgress = false; _enrollingEmployee = null; MessageBox.Show(ex.Message); }
+        catch (Exception ex) { _deviceOperationInProgress = false; _enrollingEmployee = null; System.Windows.MessageBox.Show(ex.Message); }
     }
     private async void DeleteFingerprint_Click(object sender, RoutedEventArgs e)
     {
-        if (!_device.IsConnected) { MessageBox.Show("ابتدا به ESP32 متصل شوید."); return; }
-        if (!_commandReaderAvailable) { MessageBox.Show("کانال دریافت فرمان در Firmware فعال نیست."); return; }
-        if (EmployeesGrid.SelectedItem is not Employee employee || !employee.FingerprintId.HasValue) { MessageBox.Show("کارمند انتخاب‌شده شناسه اثر انگشت ندارد."); return; }
-        if (MessageBox.Show($"اثر انگشت {employee.FullName} با شناسه {employee.FingerprintId} از حسگر حذف شود؟", "تأیید حذف", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (!_device.IsConnected) { System.Windows.MessageBox.Show("ابتدا به ESP32 متصل شوید."); return; }
+        if (!_commandReaderAvailable) { System.Windows.MessageBox.Show("کانال دریافت فرمان در Firmware فعال نیست."); return; }
+        if (EmployeesGrid.SelectedItem is not Employee employee || !employee.FingerprintId.HasValue) { System.Windows.MessageBox.Show("کارمند انتخاب‌شده شناسه اثر انگشت ندارد."); return; }
+        if (System.Windows.MessageBox.Show($"اثر انگشت {employee.FullName} با شناسه {employee.FingerprintId} از حسگر حذف شود؟", "تأیید حذف", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         _deviceOperationInProgress = true;
         try { await _device.DeleteAsync(employee.FingerprintId.Value); EnrollmentStatus.Text = "فرمان حذف ارسال شد؛ منتظر تأیید حسگر..."; }
-        catch (Exception ex) { _deviceOperationInProgress = false; MessageBox.Show(ex.Message); }
+        catch (Exception ex) { _deviceOperationInProgress = false; System.Windows.MessageBox.Show(ex.Message); }
     }
 
     private void ManualAttendance_Click(object sender, RoutedEventArgs e)
     {
         var employees = _db.GetEmployees().Where(x => x.Status == "فعال").ToList();
-        if (employees.Count == 0) { MessageBox.Show("ابتدا کارمند ثبت کنید."); return; }
+        if (employees.Count == 0) { System.Windows.MessageBox.Show("ابتدا کارمند ثبت کنید."); return; }
         var dialog = new ManualAttendanceDialog(employees) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.SelectedEmployee is null) return;
         var emp = dialog.SelectedEmployee;
@@ -562,20 +562,20 @@ public partial class MainWindow : Window
     private void ExportWorkHoursCsv_Click(object sender, RoutedEventArgs e)
     {
         var rows = CurrentWorkHours();
-        var dialog = new SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.csv" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.csv" };
         if (dialog.ShowDialog() != true) return;
         var sb = new StringBuilder();
         sb.AppendLine("شماره پرسنلی,نام کارمند,واحد,روزهای کاری,ساعت کارکرد,ورودهای باز,وضعیت");
         foreach (var x in rows)
             sb.AppendLine(string.Join(",", new[] { x.EmployeeNumber, x.EmployeeName, x.Department, x.WorkDays.ToString(), x.WorkHoursText, x.IncompleteEntries.ToString(), x.StatusText }.Select(Csv)));
         File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(true));
-        MessageBox.Show($"گزارش کارکرد {rows.Count} کارمند ذخیره شد.\\n{dialog.FileName}");
+        System.Windows.MessageBox.Show($"گزارش کارکرد {rows.Count} کارمند ذخیره شد.\\n{dialog.FileName}");
     }
 
     private void ExportWorkHoursExcel_Click(object sender, RoutedEventArgs e)
     {
         var rows = CurrentWorkHours();
-        var dialog = new SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.xlsx" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.xlsx" };
         if (dialog.ShowDialog() != true) return;
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("کارکرد کارکنان");
@@ -598,23 +598,23 @@ public partial class MainWindow : Window
         sheet.SheetView.FreezeRows(1);
         sheet.Columns().AdjustToContents();
         workbook.SaveAs(dialog.FileName);
-        MessageBox.Show($"گزارش کارکرد {rows.Count} کارمند ذخیره شد.\\n{dialog.FileName}");
+        System.Windows.MessageBox.Show($"گزارش کارکرد {rows.Count} کارمند ذخیره شد.\\n{dialog.FileName}");
     }
 
     private List<AttendanceEvent> CurrentReport() => _db.GetAttendance(FromDate.SelectedDate, ToDate.SelectedDate, AttendanceSearchBox.Text);
     private void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
-        var rows = CurrentReport(); var dialog = new SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"lyra-hr-{DateTime.Now:yyyyMMdd}.csv" };
+        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"lyra-hr-{DateTime.Now:yyyyMMdd}.csv" };
         if (dialog.ShowDialog() != true) return;
         var sb = new StringBuilder(); sb.AppendLine("تاریخ و ساعت,شماره پرسنلی,نام کارمند,نوع تردد,شناسه اثر انگشت,اطمینان,منبع,توضیحات");
         foreach (var x in rows) sb.AppendLine(string.Join(",", new[]{x.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"),x.EmployeeNumber,x.EmployeeName,x.EventType,x.FingerprintId.ToString(),x.Confidence.ToString(),x.Source,x.Note}.Select(Csv)));
         File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(true));
-        MessageBox.Show($"خروجی {rows.Count} ردیف ذخیره شد.\n{dialog.FileName}");
+        System.Windows.MessageBox.Show($"خروجی {rows.Count} ردیف ذخیره شد.\n{dialog.FileName}");
     }
     private static string Csv(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
     private void ExportExcel_Click(object sender, RoutedEventArgs e)
     {
-        var rows = CurrentReport(); var dialog = new SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"lyra-hr-{DateTime.Now:yyyyMMdd}.xlsx" };
+        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"lyra-hr-{DateTime.Now:yyyyMMdd}.xlsx" };
         if (dialog.ShowDialog() != true) return;
         using var workbook = new XLWorkbook(); var sheet = workbook.Worksheets.Add("حضور و غیاب");
         var headers = new[]{"تاریخ و ساعت","شماره پرسنلی","نام کارمند","نوع تردد","شناسه اثر انگشت","اطمینان","منبع","توضیحات"};
@@ -628,13 +628,13 @@ public partial class MainWindow : Window
         var range=sheet.Range(1,1,Math.Max(1,row-1),headers.Length); range.Style.Alignment.Horizontal=XLAlignmentHorizontalValues.Right;
         sheet.Row(1).Style.Font.Bold=true; sheet.Row(1).Style.Fill.BackgroundColor=XLColor.LightBlue;
         sheet.SheetView.FreezeRows(1); sheet.Columns().AdjustToContents(); workbook.SaveAs(dialog.FileName);
-        MessageBox.Show($"خروجی {rows.Count} ردیف ذخیره شد.\n{dialog.FileName}");
+        System.Windows.MessageBox.Show($"خروجی {rows.Count} ردیف ذخیره شد.\n{dialog.FileName}");
     }
     private void Backup_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Filter="SQLite Database|*.db", FileName=$"lyrahr-backup-{DateTime.Now:yyyyMMdd-HHmm}.db" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter="SQLite Database|*.db", FileName=$"lyrahr-backup-{DateTime.Now:yyyyMMdd-HHmm}.db" };
         if(dialog.ShowDialog()!=true) return;
-        try { _db.BackupTo(dialog.FileName); MessageBox.Show("نسخه پشتیبان ذخیره شد:\n"+dialog.FileName); }
-        catch(Exception ex) { MessageBox.Show("تهیه پشتیبان ناموفق بود: "+ex.Message); }
+        try { _db.BackupTo(dialog.FileName); System.Windows.MessageBox.Show("نسخه پشتیبان ذخیره شد:\n"+dialog.FileName); }
+        catch(Exception ex) { System.Windows.MessageBox.Show("تهیه پشتیبان ناموفق بود: "+ex.Message); }
     }
 }
