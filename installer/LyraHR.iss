@@ -27,7 +27,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
-Name: "autostart"; Description: "اجرای خودکار Lyra HR هنگام ورود به ویندوز"; GroupDescription: "تنظیمات اجرا:"; Flags: checked
+Name: "autostart"; Description: "اجرای خودکار Lyra HR هنگام ورود به ویندوز"; GroupDescription: "تنظیمات اجرا:"
 
 [Files]
 Source: "..\artifacts\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
