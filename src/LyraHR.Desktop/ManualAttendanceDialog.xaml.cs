@@ -12,8 +12,8 @@ public partial class ManualAttendanceDialog : Window
     }
     private void Save_Click(object sender,RoutedEventArgs e)
     {
-        if(SelectedEmployee is null){MessageBox.Show("کارمند را انتخاب کنید.");return;}
-        if(string.IsNullOrWhiteSpace(Note)){MessageBox.Show("ثبت دستی باید دلیل داشته باشد.");return;}
+        if(SelectedEmployee is null){System.Windows.MessageBox.Show("کارمند را انتخاب کنید.");return;}
+        if(string.IsNullOrWhiteSpace(Note)){System.Windows.MessageBox.Show("ثبت دستی باید دلیل داشته باشد.");return;}
         DialogResult=true;
     }
 }
