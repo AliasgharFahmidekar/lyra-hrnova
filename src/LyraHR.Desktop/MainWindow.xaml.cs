@@ -22,10 +22,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         FromDate.SelectedDate = DateTime.Today;
         ToDate.SelectedDate = DateTime.Today;
+        WorkFromDate.SelectedDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        WorkToDate.SelectedDate = DateTime.Today;
+        WorkPeriodBox.SelectedIndex = 1;
         DatabaseText.Text = "پایگاه داده: " + _db.DatabasePath;
         _device.MessageReceived += Device_MessageReceived;
         _device.StatusChanged += Device_StatusChanged;
-        RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshDashboard();
+        RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
         Closing += (_, _) => _device.Dispose();
     }
 
@@ -54,6 +57,87 @@ public partial class MainWindow : Window
     private void RefreshEmployees_Click(object sender, RoutedEventArgs e) => RefreshEmployees();
     private void EmployeeSearch_Changed(object sender, TextChangedEventArgs e) { if (IsLoaded) RefreshEmployees(); }
     private void FilterAttendance_Click(object sender, RoutedEventArgs e) => RefreshAttendance();
+
+    private void WorkPeriod_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || WorkPeriodBox.SelectedIndex < 0) return;
+        if (WorkPeriodBox.SelectedIndex == 0)
+        {
+            WorkFromDate.SelectedDate = DateTime.Today;
+            WorkToDate.SelectedDate = DateTime.Today;
+        }
+        else if (WorkPeriodBox.SelectedIndex == 1)
+        {
+            WorkFromDate.SelectedDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            WorkToDate.SelectedDate = DateTime.Today;
+        }
+    }
+
+    private void RefreshWorkHours_Click(object sender, RoutedEventArgs e) => RefreshWorkHours();
+
+    private void RefreshWorkHours()
+    {
+        if (WorkHoursGrid is null || WorkFromDate.SelectedDate is null || WorkToDate.SelectedDate is null) return;
+        var from = WorkFromDate.SelectedDate.Value.Date;
+        var to = WorkToDate.SelectedDate.Value.Date;
+        if (to < from) { MessageBox.Show("تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد."); return; }
+
+        var employees = _db.GetEmployees(WorkSearchBox.Text);
+        var events = _db.GetAttendance(from, to).OrderBy(x => x.Timestamp).ToList();
+        var rows = new List<WorkHoursRow>();
+        foreach (var employee in employees)
+        {
+            var employeeEvents = events.Where(x => x.EmployeeId == employee.Id).OrderBy(x => x.Timestamp).ToList();
+            DateTime? openEntry = null;
+            var total = TimeSpan.Zero;
+            var workDays = new HashSet<DateTime>();
+            var incomplete = 0;
+            foreach (var item in employeeEvents)
+            {
+                if (item.EventType == "ورود")
+                {
+                    if (openEntry.HasValue) incomplete++;
+                    openEntry = item.Timestamp;
+                }
+                else if (item.EventType == "خروج" && openEntry.HasValue && item.Timestamp > openEntry.Value)
+                {
+                    total += item.Timestamp - openEntry.Value;
+                    workDays.Add(openEntry.Value.Date);
+                    openEntry = null;
+                }
+            }
+
+            var isOpenNow = false;
+            if (openEntry.HasValue)
+            {
+                incomplete++;
+                if (openEntry.Value.Date == DateTime.Today && DateTime.Now > openEntry.Value)
+                {
+                    total += DateTime.Now - openEntry.Value;
+                    workDays.Add(openEntry.Value.Date);
+                    isOpenNow = true;
+                }
+            }
+
+            rows.Add(new WorkHoursRow
+            {
+                EmployeeNumber = employee.EmployeeNumber,
+                EmployeeName = employee.FullName,
+                Department = employee.Department,
+                WorkDays = workDays.Count,
+                TotalWork = total,
+                IncompleteEntries = incomplete,
+                IsCurrentlyWorking = isOpenNow
+            });
+        }
+
+        WorkHoursGrid.ItemsSource = rows.OrderByDescending(x => x.TotalWork).ThenBy(x => x.EmployeeName).ToList();
+        WorkTotalEmployeesText.Text = rows.Count.ToString("N0");
+        WorkTotalHoursText.Text = FormatDuration(TimeSpan.FromTicks(rows.Sum(x => x.TotalWork.Ticks)));
+        WorkIncompleteText.Text = rows.Sum(x => x.IncompleteEntries).ToString("N0");
+    }
+
+    private static string FormatDuration(TimeSpan value) => $"{(int)value.TotalHours:00}:{value.Minutes:00}";
 
     private void AddEmployee_Click(object sender, RoutedEventArgs e)
     {
@@ -150,7 +234,7 @@ public partial class MainWindow : Window
         var type = last == "ورود" ? "خروج" : "ورود";
         _db.AddAttendance(employee, confidence, type);
         AddLog($"{employee.FullName} | {type} | اطمینان {confidence}");
-        RefreshAttendance(); RefreshDashboard();
+        RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
     }
 
     private async void Enroll_Click(object sender, RoutedEventArgs e)
@@ -190,7 +274,7 @@ public partial class MainWindow : Window
         var emp = dialog.SelectedEmployee;
         _db.AddAttendance(emp, 0, dialog.EventType, "ثبت دستی", dialog.Note);
         _db.Audit("attendance.manual", $"ثبت دستی {emp.EmployeeNumber}: {dialog.EventType} - {dialog.Note}");
-        RefreshAttendance(); RefreshDashboard();
+        RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
     }
 
     private List<AttendanceEvent> CurrentReport() => _db.GetAttendance(FromDate.SelectedDate, ToDate.SelectedDate, AttendanceSearchBox.Text);
