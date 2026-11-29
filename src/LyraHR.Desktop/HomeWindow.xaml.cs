@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -131,8 +132,8 @@ public partial class HomeWindow : Window
     {
         AttendanceFeedbackText.Text = message;
         AttendanceFeedbackText.Foreground = success
-            ? new SolidColorBrush(Color.FromRgb(5, 150, 105))
-            : new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(5, 150, 105))
+            : new SolidColorBrush(System.Windows.Media.Color.FromRgb(185, 28, 28));
     }
 
     public void ShowPublicScreen()

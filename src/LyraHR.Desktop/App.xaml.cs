@@ -31,7 +31,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show("اجرای نُوا با خطا روبه‌رو شد:\n" + ex.Message, "نُوا", MessageBoxButton.OK, MessageBoxImage.Error);
+            System.Windows.MessageBox.Show("اجرای نُوا با خطا روبه‌رو شد:\n" + ex.Message, "نُوا", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown();
         }
     }

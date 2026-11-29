@@ -9,7 +9,7 @@ public sealed class AdminSetupWindow : Window
     private readonly Database _database;
     private readonly PasswordBox _password = new() { MinHeight = 42, FontSize = 16, Padding = new Thickness(10) };
     private readonly PasswordBox _confirm = new() { MinHeight = 42, FontSize = 16, Padding = new Thickness(10) };
-    private readonly TextBlock _feedback = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick, Margin = new Thickness(4, 8, 4, 0) };
+    private readonly TextBlock _feedback = new() { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Firebrick, Margin = new Thickness(4, 8, 4, 0) };
 
     public AdminSetupWindow(Database database)
     {
@@ -19,9 +19,9 @@ public sealed class AdminSetupWindow : Window
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ResizeMode = ResizeMode.NoResize;
-        FlowDirection = FlowDirection.RightToLeft;
-        Background = new SolidColorBrush(Color.FromRgb(246, 248, 252));
-        FontFamily = new FontFamily("Segoe UI");
+        FlowDirection = System.Windows.FlowDirection.RightToLeft;
+        Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(246, 248, 252));
+        FontFamily = new System.Windows.Media.FontFamily("Segoe UI");
 
         var root = new StackPanel { Margin = new Thickness(34) };
         root.Children.Add(Heading("راه‌اندازی اولیه نُوا"));
@@ -29,7 +29,7 @@ public sealed class AdminSetupWindow : Window
         root.Children.Add(Field("رمز عبور مدیریت (حداقل ۸ کاراکتر)", _password));
         root.Children.Add(Field("تکرار رمز عبور", _confirm));
         root.Children.Add(_feedback);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 18, 0, 0) };
+        var actions = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Margin = new Thickness(0, 18, 0, 0) };
         var save = PrimaryButton("ثبت رمز مدیریت");
         save.Click += Save_Click;
         actions.Children.Add(save);
@@ -52,20 +52,20 @@ public sealed class AdminSetupWindow : Window
         }
 
         _database.SetAdminPassword(_password.Password);
-        MessageBox.Show("رمز مدیریت با موفقیت تنظیم شد.", "نُوا", MessageBoxButton.OK, MessageBoxImage.Information);
+        System.Windows.MessageBox.Show("رمز مدیریت با موفقیت تنظیم شد.", "نُوا", MessageBoxButton.OK, MessageBoxImage.Information);
         DialogResult = true;
     }
 
     internal static TextBlock Heading(string text) => new()
     {
         Text = text, FontSize = 25, FontWeight = FontWeights.Bold,
-        Foreground = new SolidColorBrush(Color.FromRgb(20, 36, 66)),
+        Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(20, 36, 66)),
         Margin = new Thickness(4, 0, 4, 8)
     };
 
     internal static TextBlock Paragraph(string text) => new()
     {
-        Text = text, FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+        Text = text, FontSize = 13, Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 116, 139)),
         TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 16)
     };
 
@@ -80,15 +80,15 @@ public sealed class AdminSetupWindow : Window
     internal static System.Windows.Controls.Button PrimaryButton(string label) => new()
     {
         Content = label, MinWidth = 150, MinHeight = 42, Padding = new Thickness(18, 8, 18, 8),
-        Background = new SolidColorBrush(Color.FromRgb(37, 99, 235)), Foreground = Brushes.White,
+        Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(37, 99, 235)), Foreground = System.Windows.Media.Brushes.White,
         BorderThickness = new Thickness(0), FontWeight = FontWeights.SemiBold, Cursor = System.Windows.Input.Cursors.Hand
     };
 
     internal static TextBlock Footer() => new()
     {
         Text = "Lyra  •  lyradev.ir  •  طراحی و توسعه نرم‌افزار: لایرا",
-        Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
-        FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4, 24, 4, 0)
+        Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 116, 139)),
+        FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(4, 24, 4, 0)
     };
 }
 
@@ -96,7 +96,7 @@ public sealed class AdminLoginWindow : Window
 {
     private readonly Database _database;
     private readonly PasswordBox _password = new() { MinHeight = 42, FontSize = 16, Padding = new Thickness(10) };
-    private readonly TextBlock _feedback = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick, Margin = new Thickness(4, 8, 4, 0) };
+    private readonly TextBlock _feedback = new() { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Firebrick, Margin = new Thickness(4, 8, 4, 0) };
 
     public AdminLoginWindow(Database database)
     {
@@ -106,9 +106,9 @@ public sealed class AdminLoginWindow : Window
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
-        FlowDirection = FlowDirection.RightToLeft;
-        Background = new SolidColorBrush(Color.FromRgb(246, 248, 252));
-        FontFamily = new FontFamily("Segoe UI");
+        FlowDirection = System.Windows.FlowDirection.RightToLeft;
+        Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(246, 248, 252));
+        FontFamily = new System.Windows.Media.FontFamily("Segoe UI");
 
         var root = new StackPanel { Margin = new Thickness(34) };
         root.Children.Add(AdminSetupWindow.Heading("ورود به پنل مدیریت"));
@@ -116,15 +116,15 @@ public sealed class AdminLoginWindow : Window
         root.Children.Add(AdminSetupWindow.Field("رمز عبور مدیریت", _password));
         root.Children.Add(_feedback);
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 0) };
+        var actions = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 0) };
         var login = AdminSetupWindow.PrimaryButton("ورود");
         login.Click += Login_Click;
         actions.Children.Add(login);
-        var recovery = new Button
+        var recovery = new System.Windows.Controls.Button
         {
             Content = "بازیابی رمز توسط لایرا", MinHeight = 42, Margin = new Thickness(10, 0, 0, 0),
-            Padding = new Thickness(14, 8, 14, 8), Background = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-            BorderThickness = new Thickness(0), Foreground = new SolidColorBrush(Color.FromRgb(30, 41, 59))
+            Padding = new Thickness(14, 8, 14, 8), Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(226, 232, 240)),
+            BorderThickness = new Thickness(0), Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 41, 59))
         };
         recovery.Click += Recovery_Click;
         actions.Children.Add(recovery);
@@ -158,7 +158,7 @@ internal sealed class AdminRecoveryWindow : Window
     private readonly PasswordBox _developerPassword = new() { MinHeight = 40, Padding = new Thickness(9) };
     private readonly PasswordBox _newPassword = new() { MinHeight = 40, Padding = new Thickness(9) };
     private readonly PasswordBox _confirmPassword = new() { MinHeight = 40, Padding = new Thickness(9) };
-    private readonly TextBlock _feedback = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick, Margin = new Thickness(4, 8, 4, 0) };
+    private readonly TextBlock _feedback = new() { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Firebrick, Margin = new Thickness(4, 8, 4, 0) };
 
     public AdminRecoveryWindow(Database database)
     {
@@ -168,9 +168,9 @@ internal sealed class AdminRecoveryWindow : Window
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
-        FlowDirection = FlowDirection.RightToLeft;
-        Background = new SolidColorBrush(Color.FromRgb(246, 248, 252));
-        FontFamily = new FontFamily("Segoe UI");
+        FlowDirection = System.Windows.FlowDirection.RightToLeft;
+        Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(246, 248, 252));
+        FontFamily = new System.Windows.Media.FontFamily("Segoe UI");
 
         var root = new StackPanel { Margin = new Thickness(30) };
         root.Children.Add(AdminSetupWindow.Heading("بازیابی رمز مدیریت"));
@@ -209,7 +209,7 @@ internal sealed class AdminRecoveryWindow : Window
 
         _database.SetAdminPassword(_newPassword.Password);
         _database.Audit("security.admin_password_reset", "رمز مدیریت با مجوز بازیابی توسعه‌دهنده تغییر کرد.");
-        MessageBox.Show("رمز مدیریت با موفقیت تغییر کرد.", "نُوا", MessageBoxButton.OK, MessageBoxImage.Information);
+        System.Windows.MessageBox.Show("رمز مدیریت با موفقیت تغییر کرد.", "نُوا", MessageBoxButton.OK, MessageBoxImage.Information);
         DialogResult = true;
     }
 }

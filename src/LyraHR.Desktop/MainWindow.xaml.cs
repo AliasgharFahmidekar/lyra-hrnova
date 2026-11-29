@@ -120,7 +120,7 @@ public partial class MainWindow : Window
 
     private void ChooseLogo_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "انتخاب لوگو یا آیکون نُوا",
             Filter = "فایل‌های تصویری و آیکون|*.png;*.jpg;*.jpeg;*.bmp;*.ico|همه فایل‌ها|*.*",
