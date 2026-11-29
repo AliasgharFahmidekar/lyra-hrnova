@@ -139,6 +139,44 @@ public sealed class Database
         File.Copy(DatabasePath,destination,true);
     }
 
+    public string? GetSetting(string key)
+    {
+        using var c = Open(); c.Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT value FROM app_settings WHERE key=@key LIMIT 1";
+        cmd.Parameters.AddWithValue("@key", key);
+        return cmd.ExecuteScalar()?.ToString();
+    }
+
+    public void SetSetting(string key, string value)
+    {
+        using var c = Open(); c.Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO app_settings(key,value) VALUES(@key,@value) ON CONFLICT(key) DO UPDATE SET value=excluded.value";
+        cmd.Parameters.AddWithValue("@key", key);
+        cmd.Parameters.AddWithValue("@value", value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public bool HasAdminPassword => !string.IsNullOrWhiteSpace(GetSetting("admin_password_hash"));
+
+    public void SetAdminPassword(string password)
+    {
+        SetSetting("admin_password_hash", AdminSecurity.HashPassword(password));
+        Audit("security.admin_password_set", "رمز مدیریت تنظیم یا بازیابی شد.");
+    }
+
+    public bool VerifyAdminPassword(string password) =>
+        AdminSecurity.VerifyPassword(password, GetSetting("admin_password_hash"));
+
+    public Employee? GetByEmployeeNumber(string employeeNumber)
+    {
+        var normalized = (employeeNumber ?? "").Trim();
+        if (normalized.Length == 0) return null;
+        return GetEmployees(normalized).FirstOrDefault(x =>
+            x.Status == "فعال" &&
+            string.Equals(x.EmployeeNumber, normalized, StringComparison.OrdinalIgnoreCase));
+    }
+
+
     public void Audit(string action,string details)
     {
         using var c=Open(); c.Open(); using var cmd=c.CreateCommand();

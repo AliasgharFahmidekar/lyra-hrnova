@@ -59,3 +59,19 @@ The firmware does not label fingerprint matches as Entry or Exit. The current de
 ## Background service behavior
 
 The application starts at the signed-in Windows user's session when the installer startup task is enabled. Closing the window keeps the process alive in the notification area; select the tray menu's full-exit action to terminate it. COM-port discovery and reconnection run automatically in the background. Hardware disconnect/reconnect behavior still requires validation on the actual ESP32 + AS608 setup.
+
+
+## نُوا — هویت بصری، صفحه عمومی و امنیت مدیریت
+- نام نمایشی نرم‌افزار «نُوا» و عنوان محصول «سامانه هوشمند مدیریت تردد با اثر انگشت» است.
+- صفحه عمومی بدون رمز، ساعت و تاریخ جلالی را نشان می‌دهد و در اولین اجرای برنامه، کاربر ابتدا رمز مدیریت را تنظیم می‌کند.
+- پنل مدیریت فقط پس از تأیید رمز مدیریت باز می‌شود؛ بازیابی رمز با مجوز توسعه‌دهنده در صفحه ورود قرار دارد.
+- لوگو از تنظیمات پنل قابل انتخاب و در صفحه عمومی/پنل نمایش داده می‌شود. فایل ICO برای آیکون پنجره و System Tray نیز استفاده می‌شود.
+- امکان ثبت تردد با شماره پرسنلی در صفحه عمومی از تنظیمات قابل فعال/غیرفعال‌سازی است و به‌صورت پیش‌فرض خاموش است.
+- هویت بصری لایرا در پایین صفحات اصلی و پنل با عبارت‌های Lyra، lyradev.ir و «طراحی و توسعه نرم‌افزار: لایرا» نمایش داده می‌شود.
+
+## موارد نیازمند آزمون پذیرش
+- نصب تمیز و ارتقای نسخه روی سیستمی که قبلاً Lyra HR نصب داشته است؛ اطمینان از حفظ دیتابیس موجود.
+- اولین راه‌اندازی و تنظیم رمز مدیریت، ورود صحیح/غلط، بازیابی توسعه‌دهنده و تغییر رمز پس از بازیابی.
+- نمایش لوگوی PNG و ICO در صفحه عمومی، پنل، نوار عنوان و System Tray.
+- ثبت تردد از صفحه عمومی در حالت فعال و اطمینان از غیرفعال بودن آن پس از خاموش کردن گزینه در پنل.
+- آزمون هم‌زمان صفحه عمومی، پنل، اتصال USB و ثبت اثر انگشت روی سخت‌افزار واقعی.

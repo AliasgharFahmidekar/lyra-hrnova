@@ -1,6 +1,6 @@
-#define MyAppName "Lyra HR"
+#define MyAppName "نُوا"
 #define MyAppVersion "0.1.0"
-#define MyAppPublisher "Lyra"
+#define MyAppPublisher "Lyra | lyradev.ir"
 #define MyAppExeName "LyraHR.exe"
 
 [Setup]
@@ -9,11 +9,11 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={localappdata}\Programs\Lyra HR
-DefaultGroupName=Lyra HR
+DefaultGroupName=نُوا
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\artifacts\installer
-OutputBaseFilename=LyraHR-Setup-{#MyAppVersion}-win-x64
+OutputBaseFilename=Nova-Setup-{#MyAppVersion}-win-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -27,7 +27,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
-Name: "autostart"; Description: "اجرای خودکار Lyra HR هنگام ورود به ویندوز"; GroupDescription: "تنظیمات اجرا:"
+Name: "autostart"; Description: "اجرای خودکار نُوا هنگام ورود به ویندوز"; GroupDescription: "تنظیمات اجرا:"
 
 [Files]
 Source: "..\artifacts\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -36,11 +36,11 @@ Source: "..\artifacts\publish\*"; DestDir: "{app}"; Flags: ignoreversion recurse
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LyraHR"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: autostart
 
 [Icons]
-Name: "{group}\Lyra HR"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\نُوا"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\Lyra HR"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch Lyra HR"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "اجرای نُوا"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 ; Deliberately keep %LOCALAPPDATA%\LyraHR so the user's database survives uninstall.

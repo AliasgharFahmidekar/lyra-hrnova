@@ -7,13 +7,14 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Forms = System.Windows.Forms;
 
 namespace LyraHR;
 
 public partial class MainWindow : Window
 {
-    private readonly Database _db = new();
+    private readonly Database _db;
     private readonly DeviceService _device = new();
     private Employee? _enrollingEmployee;
     private readonly Dictionary<int, DateTime> _lastFingerprint = new();
@@ -31,8 +32,9 @@ public partial class MainWindow : Window
     private const string AutoStartRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AutoStartValueName = "LyraHR";
 
-    public MainWindow()
+    public MainWindow(Database? database = null)
     {
+        _db = database ?? new Database();
         InitializeComponent();
         FromDate.SelectedDate = DateTime.Today;
         ToDate.SelectedDate = DateTime.Today;
@@ -40,10 +42,12 @@ public partial class MainWindow : Window
         WorkToDate.SelectedDate = DateTime.Today;
         WorkPeriodBox.SelectedIndex = 1;
         DatabaseText.Text = "پایگاه داده: " + _db.DatabasePath;
+        PublicAttendanceEnabledCheckBox.IsChecked = string.Equals(_db.GetSetting("public_attendance_enabled"), "true", StringComparison.OrdinalIgnoreCase);
         _device.MessageReceived += Device_MessageReceived;
         _device.StatusChanged += Device_StatusChanged;
         RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
         CreateTrayIcon();
+        LoadBrandingSettings();
         Closing += MainWindow_Closing;
         System.Windows.Application.Current.SessionEnding += (_, _) =>
         {
@@ -52,12 +56,105 @@ public partial class MainWindow : Window
             _device.Dispose();
             DisposeTrayIcon();
         };
-        Loaded += (_, _) =>
+        Loaded += (_, _) => StartBackgroundServices();
+    }
+
+
+    public void StartBackgroundServices()
+    {
+        if (_monitorStarted) return;
+        _monitorStarted = true;
+        _ = MonitorDeviceAsync(_monitorCancellation.Token);
+    }
+
+    public void ShowAdminPanel()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        ShowInTaskbar = true;
+        Activate();
+        _closeNoticeShown = false;
+    }
+
+    private void LoadBrandingSettings()
+    {
+        var path = _db.GetSetting("brand_logo_path");
+        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
         {
-            if (_monitorStarted) return;
-            _monitorStarted = true;
-            _ = MonitorDeviceAsync(_monitorCancellation.Token);
+            try
+            {
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.UriSource = new Uri(Path.GetFullPath(path));
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.EndInit();
+                image.Freeze();
+                BrandLogoImage.Source = image;
+                BrandLogoPreview.Source = image;
+
+                if (string.Equals(Path.GetExtension(path), ".ico", StringComparison.OrdinalIgnoreCase))
+                {
+                    Icon = image;
+                    if (_trayIcon is not null) _trayIcon.Icon = new System.Drawing.Icon(path);
+                }
+                else
+                {
+                    Icon = null;
+                    if (_trayIcon is not null) _trayIcon.Icon = System.Drawing.SystemIcons.Application;
+                }
+                LogoPathText.Text = path;
+                return;
+            }
+            catch (Exception ex)
+            {
+                AddLog("بارگذاری لوگو ناموفق بود: " + ex.Message);
+            }
+        }
+
+        BrandLogoImage.Source = null;
+        BrandLogoPreview.Source = null;
+        Icon = null;
+        if (_trayIcon is not null) _trayIcon.Icon = System.Drawing.SystemIcons.Application;
+        LogoPathText.Text = "لوگویی انتخاب نشده است.";
+    }
+
+    private void ChooseLogo_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "انتخاب لوگو یا آیکون نُوا",
+            Filter = "فایل‌های تصویری و آیکون|*.png;*.jpg;*.jpeg;*.bmp;*.ico|همه فایل‌ها|*.*",
+            CheckFileExists = true
         };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var folder = Path.Combine(Path.GetDirectoryName(_db.DatabasePath)!, "branding");
+            Directory.CreateDirectory(folder);
+            var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+            var destination = Path.Combine(folder, "nova-logo" + extension);
+            if (!string.Equals(Path.GetFullPath(dialog.FileName), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+                File.Copy(dialog.FileName, destination, true);
+
+            _db.SetSetting("brand_logo_path", destination);
+            LoadBrandingSettings();
+            System.Windows.MessageBox.Show("لوگو برای صفحه اصلی و پنل مدیریت ثبت شد.", "نُوا", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("ذخیره لوگو انجام نشد: " + ex.Message, "نُوا", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void SavePublicSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = PublicAttendanceEnabledCheckBox.IsChecked == true;
+        _db.SetSetting("public_attendance_enabled", enabled ? "true" : "false");
+        System.Windows.Application.Current.Windows.OfType<HomeWindow>().FirstOrDefault()?.RefreshSettings();
+        SetFooter(enabled
+            ? "ثبت تردد با شماره پرسنلی در صفحه اصلی فعال شد."
+            : "ثبت تردد با شماره پرسنلی در صفحه اصلی غیرفعال شد.");
     }
 
     private void SetFooter(string text) => FooterText.Text = text;
@@ -345,7 +442,7 @@ public partial class MainWindow : Window
     private void CreateTrayIcon()
     {
         _trayMenu = new Forms.ContextMenuStrip();
-        _trayMenu.Items.Add("باز کردن پنجره", null, (_, _) =>
+        _trayMenu.Items.Add("نمایش صفحه اصلی نُوا", null, (_, _) =>
             Dispatcher.BeginInvoke(new Action(ShowFromTray)));
         _trayMenu.Items.Add(new Forms.ToolStripSeparator());
         _autoStartMenuItem = new Forms.ToolStripMenuItem("اجرای خودکار با ورود به ویندوز")
@@ -375,7 +472,7 @@ public partial class MainWindow : Window
         {
             Icon = System.Drawing.SystemIcons.Application,
             Visible = true,
-            Text = "Lyra HR | حضور و غیاب",
+            Text = "نُوا | مدیریت تردد",
             ContextMenuStrip = _trayMenu
         };
         _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
@@ -383,11 +480,13 @@ public partial class MainWindow : Window
 
     private void ShowFromTray()
     {
-        if (!IsVisible) Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        ShowInTaskbar = true;
-        Activate();
-        _closeNoticeShown = false;
+        var home = System.Windows.Application.Current.Windows.OfType<HomeWindow>().FirstOrDefault();
+        if (home is not null)
+        {
+            home.ShowPublicScreen();
+            return;
+        }
+        ShowAdminPanel();
     }
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
@@ -396,9 +495,10 @@ public partial class MainWindow : Window
         e.Cancel = true;
         Hide();
         ShowInTaskbar = false;
+        System.Windows.Application.Current.Windows.OfType<HomeWindow>().FirstOrDefault()?.ShowPublicScreen();
         if (!_closeNoticeShown)
         {
-            _trayIcon?.ShowBalloonTip(2200, "Lyra HR", "برنامه همچنان در پس‌زمینه فعال است و ثبت تردد را ادامه می‌دهد.", Forms.ToolTipIcon.Info);
+            _trayIcon?.ShowBalloonTip(2200, "نُوا", "برنامه همچنان در پس‌زمینه فعال است و ثبت تردد را ادامه می‌دهد.", Forms.ToolTipIcon.Info);
             _closeNoticeShown = true;
         }
     }
@@ -580,7 +680,7 @@ public partial class MainWindow : Window
     private void ExportWorkHoursCsv_Click(object sender, RoutedEventArgs e)
     {
         var rows = CurrentWorkHours();
-        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.csv" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"nova-work-hours-{DateTime.Now:yyyyMMdd}.csv" };
         if (dialog.ShowDialog() != true) return;
         var sb = new StringBuilder();
         sb.AppendLine("شماره پرسنلی,نام کارمند,واحد,روزهای کاری,ساعت کارکرد,ورودهای باز,وضعیت");
@@ -622,7 +722,7 @@ public partial class MainWindow : Window
     private List<AttendanceEvent> CurrentReport() => _db.GetAttendance(FromDate.SelectedDate, ToDate.SelectedDate, AttendanceSearchBox.Text);
     private void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
-        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"lyra-hr-{DateTime.Now:yyyyMMdd}.csv" };
+        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"nova-{DateTime.Now:yyyyMMdd}.csv" };
         if (dialog.ShowDialog() != true) return;
         var sb = new StringBuilder(); sb.AppendLine("تاریخ و ساعت,شماره پرسنلی,نام کارمند,نوع تردد,شناسه اثر انگشت,اطمینان,منبع,توضیحات");
         foreach (var x in rows) sb.AppendLine(string.Join(",", new[]{x.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"),x.EmployeeNumber,x.EmployeeName,x.EventType,x.FingerprintId.ToString(),x.Confidence.ToString(),x.Source,x.Note}.Select(Csv)));
