@@ -1,6 +1,7 @@
 <Window x:Class="LyraHR.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:LyraHR"
         Title="نُوا | پنل مدیریت" Width="1400" Height="900" MinWidth="1120" MinHeight="720"
         WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="#F4F6FC"
         FontFamily="Segoe UI" Foreground="#172033">
@@ -21,6 +22,10 @@
     </LinearGradientBrush>
     <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="MutedBrush" Color="#718096"/>
+    <Style TargetType="{x:Type local:JalaliDatePicker}">
+      <Setter Property="Margin" Value="5"/>
+      <Setter Property="MinWidth" Value="145"/>
+    </Style>
     <Style TargetType="Button">
       <Setter Property="Padding" Value="15,9"/><Setter Property="Margin" Value="4"/>
       <Setter Property="Background" Value="#EEF2FF"/><Setter Property="Foreground" Value="#3730A3"/>
@@ -47,9 +52,6 @@
       <Setter Property="Padding" Value="8,6"/><Setter Property="Margin" Value="5"/>
       <Setter Property="BorderBrush" Value="#DCE3F0"/><Setter Property="Background" Value="White"/>
       <Setter Property="MinHeight" Value="36"/>
-    </Style>
-    <Style TargetType="DatePicker">
-      <Setter Property="Margin" Value="5"/><Setter Property="MinWidth" Value="145"/>
     </Style>
     <Style TargetType="DataGrid">
       <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
@@ -91,7 +93,10 @@
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Border Background="#30FFFFFF" CornerRadius="12" Width="54" Height="54" Padding="5" Margin="0,0,14,0">
-            <Image x:Name="BrandLogoImage" Stretch="Uniform"/>
+            <Grid>
+              <TextBlock x:Name="BrandLogoPlaceholder" Text="ن" FontSize="30" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image x:Name="BrandLogoImage" Stretch="Uniform"/>
+            </Grid>
           </Border>
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="نُوا" Foreground="White" FontSize="25" FontWeight="Bold"/>
@@ -137,7 +142,7 @@
               <DockPanel>
                 <TextBlock Text="آخرین ترددها" FontSize="17" FontWeight="Bold" Foreground="#25324B" DockPanel.Dock="Top" Margin="2,0,0,8"/>
                 <DataGrid x:Name="RecentGrid" Height="350"><DataGrid.Columns>
-                  <DataGridTextColumn Header="زمان" Binding="{Binding Timestamp,StringFormat=yyyy/MM/dd HH:mm:ss}" Width="*"/>
+                  <DataGridTextColumn Header="زمان" Binding="{Binding TimestampText}" Width="*"/>
                   <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
                   <DataGridTextColumn Header="نام کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
                   <DataGridTextColumn Header="رویداد" Binding="{Binding EventType}" Width="*"/>
@@ -176,8 +181,8 @@
         <DockPanel Margin="12">
           <Border DockPanel.Dock="Top" Background="White" CornerRadius="14" Padding="10" Margin="0,8,0,8">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Text="از تاریخ" VerticalAlignment="Center" Foreground="#64748B"/><DatePicker x:Name="FromDate"/>
-              <TextBlock Text="تا تاریخ" VerticalAlignment="Center" Foreground="#64748B"/><DatePicker x:Name="ToDate"/>
+              <TextBlock Text="از تاریخ" VerticalAlignment="Center" Foreground="#64748B"/><local:JalaliDatePicker x:Name="FromDate"/>
+              <TextBlock Text="تا تاریخ" VerticalAlignment="Center" Foreground="#64748B"/><local:JalaliDatePicker x:Name="ToDate"/>
               <TextBox x:Name="AttendanceSearchBox" Width="190" ToolTip="نام یا شماره پرسنلی"/>
               <Button Content="🔎  اعمال فیلتر" Click="FilterAttendance_Click" Background="#4F46E5" Foreground="White"/>
               <Button Content="＋  ثبت دستی" Click="ManualAttendance_Click"/>
@@ -185,7 +190,7 @@
           </Border>
           <Border Background="White" CornerRadius="14" Padding="12">
             <DataGrid x:Name="AttendanceGrid"><DataGrid.Columns>
-              <DataGridTextColumn Header="تاریخ و ساعت" Binding="{Binding Timestamp,StringFormat=yyyy/MM/dd HH:mm:ss}" Width="2*"/>
+              <DataGridTextColumn Header="تاریخ و ساعت" Binding="{Binding TimestampText}" Width="2*"/>
               <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
               <DataGridTextColumn Header="کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
               <DataGridTextColumn Header="نوع" Binding="{Binding EventType}" Width="*"/>
@@ -210,9 +215,9 @@
                   <ComboBoxItem Content="بازه دلخواه"/>
                 </ComboBox>
                 <TextBlock Text="از" VerticalAlignment="Center" Foreground="#64748B" Margin="5,0"/>
-                <DatePicker x:Name="WorkFromDate"/>
+                <local:JalaliDatePicker x:Name="WorkFromDate"/>
                 <TextBlock Text="تا" VerticalAlignment="Center" Foreground="#64748B" Margin="5,0"/>
-                <DatePicker x:Name="WorkToDate"/>
+                <local:JalaliDatePicker x:Name="WorkToDate"/>
                 <TextBox x:Name="WorkSearchBox" Width="190" ToolTip="جست‌وجوی کارمند"/>
                 <Button Content="🔎  محاسبه کارکرد" Click="RefreshWorkHours_Click" Background="#4F46E5" Foreground="White"/><Button Content="📊  Excel کارکرد" Click="ExportWorkHoursExcel_Click" Background="#059669" Foreground="White"/><Button Content="📄  CSV کارکرد" Click="ExportWorkHoursCsv_Click"/>
               </WrapPanel>
@@ -292,21 +297,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="24" MaxWidth="900" HorizontalAlignment="Right">
             <TextBlock Text="تنظیمات برنامه نُوا" FontSize="23" FontWeight="Bold" Margin="4,4,4,14"/>
-            <Border Background="White" CornerRadius="14" Padding="18" Margin="4">
-              <StackPanel>
-                <TextBlock Text="🖼️  لوگو و آیکون برنامه" FontSize="18" FontWeight="Bold" Margin="4"/>
-                <TextBlock Text="لوگوی انتخاب‌شده در صفحه اصلی و پنل مدیریت نمایش داده می‌شود. برای استفاده به‌عنوان آیکون ویندوز و System Tray، فایل ICO انتخاب کنید." Foreground="#64748B" TextWrapping="Wrap" Margin="4"/>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <Border Background="#EFF6FF" CornerRadius="12" Width="88" Height="88" Padding="8" Margin="4">
-                    <Image x:Name="BrandLogoPreview" Stretch="Uniform"/>
-                  </Border>
-                  <StackPanel VerticalAlignment="Center">
-                    <Button Content="انتخاب لوگو / آیکون" Click="ChooseLogo_Click" Background="#2563EB" Foreground="White" HorizontalAlignment="Right"/>
-                    <TextBlock x:Name="LogoPathText" Text="لوگویی انتخاب نشده است." Foreground="#64748B" TextWrapping="Wrap" MaxWidth="620" Margin="6"/>
-                  </StackPanel>
-                </StackPanel>
-              </StackPanel>
-            </Border>
+            <TextBlock Text="لوگوی نُوا و آیکون برنامه هنگام کامپایل از پوشه assets/branding به فایل اجرایی افزوده می‌شوند و از داخل برنامه قابل تغییر نیستند." Foreground="#64748B" TextWrapping="Wrap" Margin="8,0,8,10"/>
             <Border Background="White" CornerRadius="14" Padding="18" Margin="4">
               <StackPanel>
                 <TextBlock Text="🪪  ثبت تردد با شماره پرسنلی در صفحه اصلی" FontSize="18" FontWeight="Bold" Margin="4"/>

@@ -27,6 +27,7 @@ public sealed class AttendanceEvent
     public int FingerprintId { get; set; }
     public string EventType { get; set; } = "";
     public DateTime Timestamp { get; set; }
+    public string TimestampText => JalaliDate.FormatDateTime(Timestamp);
     public int Confidence { get; set; }
     public string Source { get; set; } = "اثر انگشت";
     public string Note { get; set; } = "";

@@ -7,7 +7,6 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Forms = System.Windows.Forms;
 
 namespace LyraHR;
@@ -29,6 +28,7 @@ public partial class MainWindow : Window
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ContextMenuStrip? _trayMenu;
     private Forms.ToolStripMenuItem? _autoStartMenuItem;
+    private System.Drawing.Icon? _trayBrandIcon;
     private const string AutoStartRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AutoStartValueName = "LyraHR";
 
@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         FromDate.SelectedDate = DateTime.Today;
         ToDate.SelectedDate = DateTime.Today;
-        WorkFromDate.SelectedDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        WorkFromDate.SelectedDate = JalaliDate.StartOfCurrentMonth(DateTime.Today);
         WorkToDate.SelectedDate = DateTime.Today;
         WorkPeriodBox.SelectedIndex = 1;
         DatabaseText.Text = "پایگاه داده: " + _db.DatabasePath;
@@ -47,7 +47,7 @@ public partial class MainWindow : Window
         _device.StatusChanged += Device_StatusChanged;
         RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
         CreateTrayIcon();
-        LoadBrandingSettings();
+        LoadBundledBranding();
         Closing += MainWindow_Closing;
         System.Windows.Application.Current.SessionEnding += (_, _) =>
         {
@@ -76,75 +76,17 @@ public partial class MainWindow : Window
         _closeNoticeShown = false;
     }
 
-    private void LoadBrandingSettings()
+    private void LoadBundledBranding()
     {
-        var path = _db.GetSetting("brand_logo_path");
-        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-        {
-            try
-            {
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.UriSource = new Uri(Path.GetFullPath(path));
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.EndInit();
-                image.Freeze();
-                BrandLogoImage.Source = image;
-                BrandLogoPreview.Source = image;
+        var logo = BrandingAssets.LoadLogoImage();
+        BrandLogoImage.Source = logo;
+        BrandLogoPlaceholder.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
+        Icon = BrandingAssets.LoadWindowIcon();
 
-                if (string.Equals(Path.GetExtension(path), ".ico", StringComparison.OrdinalIgnoreCase))
-                {
-                    Icon = image;
-                    if (_trayIcon is not null) _trayIcon.Icon = new System.Drawing.Icon(path);
-                }
-                else
-                {
-                    Icon = null;
-                    if (_trayIcon is not null) _trayIcon.Icon = System.Drawing.SystemIcons.Application;
-                }
-                LogoPathText.Text = path;
-                return;
-            }
-            catch (Exception ex)
-            {
-                AddLog("بارگذاری لوگو ناموفق بود: " + ex.Message);
-            }
-        }
-
-        BrandLogoImage.Source = null;
-        BrandLogoPreview.Source = null;
-        Icon = null;
-        if (_trayIcon is not null) _trayIcon.Icon = System.Drawing.SystemIcons.Application;
-        LogoPathText.Text = "لوگویی انتخاب نشده است.";
-    }
-
-    private void ChooseLogo_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "انتخاب لوگو یا آیکون نُوا",
-            Filter = "فایل‌های تصویری و آیکون|*.png;*.jpg;*.jpeg;*.bmp;*.ico|همه فایل‌ها|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) != true) return;
-
-        try
-        {
-            var folder = Path.Combine(Path.GetDirectoryName(_db.DatabasePath)!, "branding");
-            Directory.CreateDirectory(folder);
-            var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
-            var destination = Path.Combine(folder, "nova-logo" + extension);
-            if (!string.Equals(Path.GetFullPath(dialog.FileName), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
-                File.Copy(dialog.FileName, destination, true);
-
-            _db.SetSetting("brand_logo_path", destination);
-            LoadBrandingSettings();
-            System.Windows.MessageBox.Show("لوگو برای صفحه اصلی و پنل مدیریت ثبت شد.", "نُوا", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (Exception ex)
-        {
-            System.Windows.MessageBox.Show("ذخیره لوگو انجام نشد: " + ex.Message, "نُوا", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        _trayBrandIcon?.Dispose();
+        _trayBrandIcon = BrandingAssets.LoadTrayIcon();
+        if (_trayIcon is not null)
+            _trayIcon.Icon = _trayBrandIcon ?? System.Drawing.SystemIcons.Application;
     }
 
     private void SavePublicSettings_Click(object sender, RoutedEventArgs e)
@@ -197,7 +139,7 @@ public partial class MainWindow : Window
         }
         else if (WorkPeriodBox.SelectedIndex == 1)
         {
-            WorkFromDate.SelectedDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            WorkFromDate.SelectedDate = JalaliDate.StartOfCurrentMonth(DateTime.Today);
             WorkToDate.SelectedDate = DateTime.Today;
         }
     }
@@ -470,7 +412,7 @@ public partial class MainWindow : Window
 
         _trayIcon = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = _trayBrandIcon ?? System.Drawing.SystemIcons.Application,
             Visible = true,
             Text = "نُوا | مدیریت تردد",
             ContextMenuStrip = _trayMenu
@@ -547,6 +489,8 @@ public partial class MainWindow : Window
         }
         _trayMenu?.Dispose();
         _trayMenu = null;
+        _trayBrandIcon?.Dispose();
+        _trayBrandIcon = null;
     }
     private void Device_StatusChanged(object? sender, string message)
     {
@@ -680,7 +624,7 @@ public partial class MainWindow : Window
     private void ExportWorkHoursCsv_Click(object sender, RoutedEventArgs e)
     {
         var rows = CurrentWorkHours();
-        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"nova-work-hours-{DateTime.Now:yyyyMMdd}.csv" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"nova-work-hours-{JalaliDate.FileStamp(DateTime.Now)}.csv" };
         if (dialog.ShowDialog() != true) return;
         var sb = new StringBuilder();
         sb.AppendLine("شماره پرسنلی,نام کارمند,واحد,روزهای کاری,ساعت کارکرد,ورودهای باز,وضعیت");
@@ -693,7 +637,7 @@ public partial class MainWindow : Window
     private void ExportWorkHoursExcel_Click(object sender, RoutedEventArgs e)
     {
         var rows = CurrentWorkHours();
-        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"lyra-hr-work-hours-{DateTime.Now:yyyyMMdd}.xlsx" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"nova-work-hours-{JalaliDate.FileStamp(DateTime.Now)}.xlsx" };
         if (dialog.ShowDialog() != true) return;
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("کارکرد کارکنان");
@@ -722,24 +666,24 @@ public partial class MainWindow : Window
     private List<AttendanceEvent> CurrentReport() => _db.GetAttendance(FromDate.SelectedDate, ToDate.SelectedDate, AttendanceSearchBox.Text);
     private void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
-        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"nova-{DateTime.Now:yyyyMMdd}.csv" };
+        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV UTF-8|*.csv", FileName = $"nova-{JalaliDate.FileStamp(DateTime.Now)}.csv" };
         if (dialog.ShowDialog() != true) return;
         var sb = new StringBuilder(); sb.AppendLine("تاریخ و ساعت,شماره پرسنلی,نام کارمند,نوع تردد,شناسه اثر انگشت,اطمینان,منبع,توضیحات");
-        foreach (var x in rows) sb.AppendLine(string.Join(",", new[]{x.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"),x.EmployeeNumber,x.EmployeeName,x.EventType,x.FingerprintId.ToString(),x.Confidence.ToString(),x.Source,x.Note}.Select(Csv)));
+        foreach (var x in rows) sb.AppendLine(string.Join(",", new[]{JalaliDate.FormatDateTime(x.Timestamp),x.EmployeeNumber,x.EmployeeName,x.EventType,x.FingerprintId.ToString(),x.Confidence.ToString(),x.Source,x.Note}.Select(Csv)));
         File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(true));
         System.Windows.MessageBox.Show($"خروجی {rows.Count} ردیف ذخیره شد.\n{dialog.FileName}");
     }
     private static string Csv(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
     private void ExportExcel_Click(object sender, RoutedEventArgs e)
     {
-        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"lyra-hr-{DateTime.Now:yyyyMMdd}.xlsx" };
+        var rows = CurrentReport(); var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel Workbook|*.xlsx", FileName = $"nova-{JalaliDate.FileStamp(DateTime.Now)}.xlsx" };
         if (dialog.ShowDialog() != true) return;
         using var workbook = new XLWorkbook(); var sheet = workbook.Worksheets.Add("حضور و غیاب");
         var headers = new[]{"تاریخ و ساعت","شماره پرسنلی","نام کارمند","نوع تردد","شناسه اثر انگشت","اطمینان","منبع","توضیحات"};
         for(var i=0;i<headers.Length;i++) sheet.Cell(1,i+1).Value=headers[i];
         var row=2; foreach(var x in rows)
         {
-            sheet.Cell(row,1).Value=x.Timestamp; sheet.Cell(row,1).Style.DateFormat.Format="yyyy/mm/dd hh:mm:ss";
+            sheet.Cell(row,1).Value=JalaliDate.FormatDateTime(x.Timestamp);
             sheet.Cell(row,2).Value=x.EmployeeNumber; sheet.Cell(row,3).Value=x.EmployeeName; sheet.Cell(row,4).Value=x.EventType;
             sheet.Cell(row,5).Value=x.FingerprintId; sheet.Cell(row,6).Value=x.Confidence; sheet.Cell(row,7).Value=x.Source; sheet.Cell(row,8).Value=x.Note; row++;
         }
@@ -750,7 +694,7 @@ public partial class MainWindow : Window
     }
     private void Backup_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { Filter="SQLite Database|*.db", FileName=$"lyrahr-backup-{DateTime.Now:yyyyMMdd-HHmm}.db" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter="SQLite Database|*.db", FileName=$"nova-backup-{JalaliDate.FileStamp(DateTime.Now)}-{DateTime.Now:HHmm}.db" };
         if(dialog.ShowDialog()!=true) return;
         try { _db.BackupTo(dialog.FileName); System.Windows.MessageBox.Show("نسخه پشتیبان ذخیره شد:\n"+dialog.FileName); }
         catch(Exception ex) { System.Windows.MessageBox.Show("تهیه پشتیبان ناموفق بود: "+ex.Message); }

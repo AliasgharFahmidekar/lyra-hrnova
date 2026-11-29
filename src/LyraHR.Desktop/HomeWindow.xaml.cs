@@ -1,8 +1,6 @@
 using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace LyraHR;
@@ -36,44 +34,17 @@ public partial class HomeWindow : Window
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-        var logoPath = _database.GetSetting("brand_logo_path");
-        if (!string.IsNullOrWhiteSpace(logoPath) && File.Exists(logoPath))
-        {
-            try
-            {
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.UriSource = new Uri(Path.GetFullPath(logoPath));
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.EndInit();
-                image.Freeze();
-                BrandLogoImage.Source = image;
-                BrandLogoImage.Visibility = Visibility.Visible;
-                BrandPlaceholder.Visibility = Visibility.Collapsed;
-            }
-            catch
-            {
-                BrandLogoImage.Source = null;
-                BrandLogoImage.Visibility = Visibility.Collapsed;
-                BrandPlaceholder.Visibility = Visibility.Visible;
-            }
-        }
-        else
-        {
-            BrandLogoImage.Source = null;
-            BrandLogoImage.Visibility = Visibility.Collapsed;
-            BrandPlaceholder.Visibility = Visibility.Visible;
-        }
+        var logo = BrandingAssets.LoadLogoImage();
+        BrandLogoImage.Source = logo;
+        BrandLogoImage.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
+        BrandPlaceholder.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateClock()
     {
         var now = DateTime.Now;
-        ClockText.Text = now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        var calendar = new PersianCalendar();
-        DateText.Text = calendar.GetDayOfMonth(now).ToString("00") + "/" +
-                        calendar.GetMonth(now).ToString("00") + "/" +
-                        calendar.GetYear(now).ToString();
+        ClockText.Text = JalaliDate.ToPersianDigits(now.ToString("HH:mm:ss", CultureInfo.InvariantCulture));
+        DateText.Text = JalaliDate.FormatDate(now);
     }
 
     private void OpenAdmin_Click(object sender, RoutedEventArgs e)
