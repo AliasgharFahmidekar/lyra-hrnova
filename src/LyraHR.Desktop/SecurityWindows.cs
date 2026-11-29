@@ -69,7 +69,7 @@ public sealed class AdminSetupWindow : Window
         TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 16)
     };
 
-    internal static StackPanel Field(string label, Control control)
+    internal static StackPanel Field(string label, System.Windows.Controls.Control control)
     {
         var panel = new StackPanel { Margin = new Thickness(4, 7, 4, 7) };
         panel.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 5) });
@@ -77,7 +77,7 @@ public sealed class AdminSetupWindow : Window
         return panel;
     }
 
-    internal static Button PrimaryButton(string label) => new()
+    internal static System.Windows.Controls.Button PrimaryButton(string label) => new()
     {
         Content = label, MinWidth = 150, MinHeight = 42, Padding = new Thickness(18, 8, 18, 8),
         Background = new SolidColorBrush(Color.FromRgb(37, 99, 235)), Foreground = Brushes.White,
