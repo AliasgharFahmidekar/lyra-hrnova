@@ -11,7 +11,7 @@
 # using one JSON command per line. The sensor scans continuously except while
 # an enrollment command is being processed.
 
-from machine import UART
+from machine import UART, Pin
 import time
 import sys
 import json
@@ -30,6 +30,28 @@ SENSOR_UART_ID = 2
 SENSOR_TX_PIN = 17
 SENSOR_RX_PIN = 16
 SENSOR_TARGET_BAUDRATE = 115200
+
+# Onboard status LED (GPIO2 on the target ESP32 DevKit variant).
+# Normal/idle state is OFF.
+BOARD_LED = Pin(2, Pin.OUT)
+BOARD_LED.value(0)
+
+
+def led_success():
+    """Known fingerprint: keep the onboard LED on for one second."""
+    BOARD_LED.value(1)
+    time.sleep_ms(1000)
+    BOARD_LED.value(0)
+
+
+def led_error():
+    """Unknown fingerprint: three quick flashes."""
+    for _ in range(3):
+        BOARD_LED.value(1)
+        time.sleep_ms(150)
+        BOARD_LED.value(0)
+        time.sleep_ms(150)
+
 
 
 def emit(event, **fields):
@@ -426,10 +448,12 @@ def run():
                 result = sensor.search(1)
                 if result is None:
                     emit("unknown_fingerprint")
+                    led_error()
                 else:
                     fingerprint_id, confidence = result
                     emit("fingerprint", id=fingerprint_id,
                          confidence=confidence)
+                    led_success()
                 # Do not trigger a second attendance event while the same finger
                 # remains on the reader. Resume scanning only after removal.
                 sensor.wait_until_finger_removed()
