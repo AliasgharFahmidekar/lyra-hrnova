@@ -43,9 +43,11 @@ public partial class MainWindow : Window
         WorkPeriodBox.SelectedIndex = 1;
         DatabaseText.Text = "پایگاه داده: " + _db.DatabasePath;
         PublicAttendanceEnabledCheckBox.IsChecked = string.Equals(_db.GetSetting("public_attendance_enabled"), "true", StringComparison.OrdinalIgnoreCase);
+        AutoCheckoutEnabledCheckBox.IsChecked = string.Equals(_db.GetSetting("automatic_checkout_enabled"), "true", StringComparison.OrdinalIgnoreCase);
+        AutoCheckoutTimeBox.Text = _db.GetSetting("automatic_checkout_time") ?? "23:00";
         _device.MessageReceived += Device_MessageReceived;
         _device.StatusChanged += Device_StatusChanged;
-        RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
+        RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshPendingEntries(); RefreshDashboard(); RefreshWorkHours();
         CreateTrayIcon();
         LoadBundledBranding();
         Closing += MainWindow_Closing;
@@ -91,12 +93,32 @@ public partial class MainWindow : Window
 
     private void SavePublicSettings_Click(object sender, RoutedEventArgs e)
     {
-        var enabled = PublicAttendanceEnabledCheckBox.IsChecked == true;
-        _db.SetSetting("public_attendance_enabled", enabled ? "true" : "false");
+        if (!AttendanceWorkflow.TryParseClockTime(AutoCheckoutTimeBox.Text, out var checkoutTime))
+        {
+            System.Windows.MessageBox.Show("ساعت خروج خودکار را با قالب ۲۴ ساعته HH:mm وارد کنید؛ مثلاً 23:00.");
+            AutoCheckoutTimeBox.Focus();
+            return;
+        }
+
+        var publicEnabled = PublicAttendanceEnabledCheckBox.IsChecked == true;
+        var autoEnabled = AutoCheckoutEnabledCheckBox.IsChecked == true;
+        var wasAutoEnabled = string.Equals(_db.GetSetting("automatic_checkout_enabled"), "true", StringComparison.OrdinalIgnoreCase);
+
+        _db.SetSetting("public_attendance_enabled", publicEnabled ? "true" : "false");
+        _db.SetSetting("automatic_checkout_enabled", autoEnabled ? "true" : "false");
+        _db.SetSetting("automatic_checkout_time",
+            $"{(int)checkoutTime.TotalHours:00}:{checkoutTime.Minutes:00}");
+
+        // A newly enabled rule must not rewrite older unresolved attendance records.
+        if (autoEnabled && !wasAutoEnabled)
+            _db.SetSetting("automatic_checkout_enabled_since", DateTime.Now.ToString("O"));
+        else if (autoEnabled && string.IsNullOrWhiteSpace(_db.GetSetting("automatic_checkout_enabled_since")))
+            _db.SetSetting("automatic_checkout_enabled_since", DateTime.Now.ToString("O"));
+
         System.Windows.Application.Current.Windows.OfType<HomeWindow>().FirstOrDefault()?.RefreshSettings();
-        SetFooter(enabled
-            ? "ثبت تردد با شماره پرسنلی در صفحه اصلی فعال شد."
-            : "ثبت تردد با شماره پرسنلی در صفحه اصلی غیرفعال شد.");
+        SetFooter("تنظیمات نُوا ذخیره شد.");
+        ProcessAutomaticCheckouts(DateTime.Now);
+        RefreshPendingEntries();
     }
 
     private void SetFooter(string text) => FooterText.Text = text;
@@ -115,6 +137,45 @@ public partial class MainWindow : Window
     }
     private void RefreshEmployees() => EmployeesGrid.ItemsSource = _db.GetEmployees(EmployeeSearchBox?.Text);
     private void RefreshAttendance() => AttendanceGrid.ItemsSource = _db.GetAttendance(FromDate?.SelectedDate, ToDate?.SelectedDate, AttendanceSearchBox?.Text);
+    private void RefreshPendingEntries() => PendingAttendanceGrid.ItemsSource = _db.GetOpenAttendanceEntries();
+
+    private void RefreshPendingEntries_Click(object sender, RoutedEventArgs e) => RefreshPendingEntries();
+
+    private void ProcessAutomaticCheckouts(DateTime now)
+    {
+        if (!string.Equals(_db.GetSetting("automatic_checkout_enabled"), "true", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (!AttendanceWorkflow.TryParseClockTime(_db.GetSetting("automatic_checkout_time") ?? "23:00", out var checkoutTime))
+            return;
+
+        DateTime? enabledSince = null;
+        var sinceText = _db.GetSetting("automatic_checkout_enabled_since");
+        if (DateTime.TryParse(sinceText, out var parsedSince))
+            enabledSince = parsedSince;
+
+        var events = _db.GetAttendance();
+        var candidates = AttendanceWorkflow.GetAutomaticCheckoutCandidates(
+            events, enabled: true, checkoutTime, now, enabledSince);
+
+        var changed = false;
+        foreach (var candidate in candidates)
+        {
+            if (!_db.TryAddAutomaticCheckout(candidate.Entry, candidate.ExitAt))
+                continue;
+
+            changed = true;
+            AddLog($"{candidate.Entry.EmployeeName} | خروج خودکار در {JalaliDate.FormatDateTime(candidate.ExitAt)}");
+        }
+
+        if (changed)
+        {
+            RefreshAttendance();
+            RefreshPendingEntries();
+            RefreshDashboard();
+            RefreshWorkHours();
+        }
+    }
     private void RefreshPorts()
     {
         PortBox.ItemsSource = DeviceService.AvailablePorts();
@@ -158,47 +219,19 @@ public partial class MainWindow : Window
         var rows = new List<WorkHoursRow>();
         foreach (var employee in employees)
         {
-            var employeeEvents = events.Where(x => x.EmployeeId == employee.Id).OrderBy(x => x.Timestamp).ToList();
-            DateTime? openEntry = null;
-            var total = TimeSpan.Zero;
-            var workDays = new HashSet<DateTime>();
-            var incomplete = 0;
-            foreach (var item in employeeEvents)
-            {
-                if (item.EventType == "ورود")
-                {
-                    if (openEntry.HasValue) incomplete++;
-                    openEntry = item.Timestamp;
-                }
-                else if (item.EventType == "خروج" && openEntry.HasValue && item.Timestamp > openEntry.Value)
-                {
-                    total += item.Timestamp - openEntry.Value;
-                    workDays.Add(openEntry.Value.Date);
-                    openEntry = null;
-                }
-            }
-
-            var isOpenNow = false;
-            if (openEntry.HasValue)
-            {
-                incomplete++;
-                if (openEntry.Value.Date == DateTime.Today && DateTime.Now > openEntry.Value)
-                {
-                    total += DateTime.Now - openEntry.Value;
-                    workDays.Add(openEntry.Value.Date);
-                    isOpenNow = true;
-                }
-            }
+            var employeeEvents = events.Where(x => x.EmployeeId == employee.Id).ToList();
+            var calculation = AttendanceWorkflow.CalculateWork(employeeEvents);
 
             rows.Add(new WorkHoursRow
             {
                 EmployeeNumber = employee.EmployeeNumber,
                 EmployeeName = employee.FullName,
                 Department = employee.Department,
-                WorkDays = workDays.Count,
-                TotalWork = total,
-                IncompleteEntries = incomplete,
-                IsCurrentlyWorking = isOpenNow
+                WorkDays = calculation.WorkDays,
+                TotalWork = calculation.CompletedWork,
+                IncompleteEntries = calculation.IncompleteEntries,
+                // Open entries are deliberately not counted as elapsed work.
+                IsCurrentlyWorking = false
             });
         }
 
@@ -253,6 +286,8 @@ public partial class MainWindow : Window
         {
             try
             {
+                ProcessAutomaticCheckouts(DateTime.Now);
+
                 if (!_device.IsConnected)
                 {
                     await ScanSerialPortsAsync(cancellationToken);
@@ -567,13 +602,17 @@ public partial class MainWindow : Window
         var now = DateTime.Now;
         if (_lastFingerprint.TryGetValue(fingerprintId, out var previous) && (now - previous).TotalSeconds < 8) return;
         _lastFingerprint[fingerprintId] = now;
+
+        // Ensure an overdue previous-day automatic exit is applied before today's new entry.
+        ProcessAutomaticCheckouts(now);
+
         var employee = _db.GetByFingerprint(fingerprintId);
         if (employee is null) { AddLog($"شناسه {fingerprintId} به کارمند فعال متصل نیست."); return; }
         var last = _db.LastEventType(employee.Id);
-        var type = last == "ورود" ? "خروج" : "ورود";
+        var type = AttendanceWorkflow.NextEventType(last);
         _db.AddAttendance(employee, confidence, type);
         AddLog($"{employee.FullName} | {type} | اطمینان {confidence}");
-        RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
+        RefreshAttendance(); RefreshPendingEntries(); RefreshDashboard(); RefreshWorkHours();
     }
 
     private async void Enroll_Click(object sender, RoutedEventArgs e)
@@ -610,12 +649,73 @@ public partial class MainWindow : Window
     {
         var employees = _db.GetEmployees().Where(x => x.Status == "فعال").ToList();
         if (employees.Count == 0) { System.Windows.MessageBox.Show("ابتدا کارمند ثبت کنید."); return; }
+
         var dialog = new ManualAttendanceDialog(employees) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.SelectedEmployee is null) return;
+        if (dialog.ShowDialog() != true || dialog.SelectedEmployee is null || dialog.SelectedTimestamp is not DateTime timestamp)
+            return;
+
         var emp = dialog.SelectedEmployee;
-        _db.AddAttendance(emp, 0, dialog.EventType, "ثبت دستی", dialog.Note);
-        _db.Audit("attendance.manual", $"ثبت دستی {emp.EmployeeNumber}: {dialog.EventType} - {dialog.Note}");
-        RefreshAttendance(); RefreshDashboard(); RefreshWorkHours();
+        var openEntry = _db.GetOpenAttendanceEntries()
+            .FirstOrDefault(x => x.EmployeeId == emp.Id && x.Timestamp.Date == timestamp.Date);
+
+        if (dialog.EventType == "ورود" && openEntry is not null)
+        {
+            System.Windows.MessageBox.Show("این کارمند در همین روز یک ورود بدون خروج دارد. ابتدا ساعت خروج آن را در بخش «ورودهای بدون خروج» مشخص کنید.");
+            return;
+        }
+
+        if (dialog.EventType == "خروج" &&
+            (openEntry is null || !AttendanceWorkflow.IsValidManualExit(openEntry, timestamp)))
+        {
+            System.Windows.MessageBox.Show("برای ثبت خروج، باید ورودِ باز همان روز وجود داشته باشد و ساعت خروج بعد از ساعت ورود باشد.");
+            return;
+        }
+
+        _db.AddAttendance(emp, 0, dialog.EventType, "ثبت دستی", dialog.Note, timestamp);
+        _db.Audit("attendance.manual", $"ثبت دستی {emp.EmployeeNumber}: {dialog.EventType} - {timestamp:O} - {dialog.Note}");
+        RefreshAttendance(); RefreshPendingEntries(); RefreshDashboard(); RefreshWorkHours();
+    }
+
+    private void SetPendingExit_Click(object sender, RoutedEventArgs e)
+    {
+        if (PendingAttendanceGrid.SelectedItem is not AttendanceEvent openEntry)
+        {
+            System.Windows.MessageBox.Show("ابتدا یک ورود بدون خروج را انتخاب کنید.");
+            return;
+        }
+
+        var employee = _db.GetEmployees().FirstOrDefault(x => x.Id == openEntry.EmployeeId);
+        if (employee is null)
+        {
+            System.Windows.MessageBox.Show("اطلاعات کارمند این رکورد پیدا نشد.");
+            return;
+        }
+
+        var employees = _db.GetEmployees();
+        var dialog = new ManualAttendanceDialog(
+            employees, employee, "خروج", openEntry.Timestamp.Date, requireExplicitTime: true)
+        { Owner = this };
+
+        if (dialog.ShowDialog() != true ||
+            dialog.SelectedEmployee is null ||
+            dialog.SelectedEmployee.Id != openEntry.EmployeeId ||
+            dialog.SelectedTimestamp is not DateTime exitAt)
+            return;
+
+        // Re-read the pending list to guard against a simultaneous device event or another admin action.
+        var stillOpen = _db.GetOpenAttendanceEntries()
+            .FirstOrDefault(x => x.Id == openEntry.Id);
+        if (stillOpen is null || !AttendanceWorkflow.IsValidManualExit(stillOpen, exitAt))
+        {
+            System.Windows.MessageBox.Show("این ورود دیگر باز نیست یا ساعت خروج انتخاب‌شده معتبر نیست. فهرست را بروزرسانی کنید.");
+            RefreshPendingEntries();
+            return;
+        }
+
+        _db.AddAttendance(employee, 0, "خروج", "ثبت دستی", dialog.Note, exitAt);
+        _db.Audit("attendance.pending_exit_manual",
+            $"{employee.EmployeeNumber}: خروج دستی برای ورود {openEntry.Timestamp:O} در {exitAt:O} - {dialog.Note}");
+        RefreshAttendance(); RefreshPendingEntries(); RefreshDashboard(); RefreshWorkHours();
     }
 
     private List<WorkHoursRow> CurrentWorkHours() =>
