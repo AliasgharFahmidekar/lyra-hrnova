@@ -3,7 +3,7 @@
 **Current work branch:** feature/windows-desktop-mvp  
 **Desktop PR:** #2  
 **Build target:** Windows x64, .NET 8 WPF  
-**Status:** Manual timestamped attendance, pending-entry correction, automatic end-of-day checkout, and automated attendance workflow tests added; Windows CI validation pending.
+**Status:** Manual timestamped attendance, pending-entry correction, automatic end-of-day checkout, and automated attendance workflow tests implemented; latest Windows CI run #103 successful.
 
 ## Implemented in the current branch
 
@@ -39,7 +39,7 @@ Completed Entry→Exit intervals are accumulated for each employee. An unfinishe
 
 GitHub Actions workflow: .github/workflows/windows-desktop.yml
 
-It restores and runs `tests/LyraHR.Tests`, then builds, publishes a self-contained win-x64 app, creates the installer, and uploads build artifacts. A successful CI run proves compilation, packaging, and the covered workflow rules, not physical hardware operation.
+It restores and runs `tests/LyraHR.Tests`, then builds, publishes a self-contained win-x64 app, creates the installer, and uploads build artifacts. Latest verified run: [#103](https://github.com/neovachain-eng/lyra-hr/actions/runs/46422235692), successful including test execution, build, self-contained publish, installer creation, and artifact upload. A successful CI run proves compilation, packaging, and the covered workflow rules, not physical hardware operation.
 
 ## Not yet implemented
 
