@@ -9,13 +9,15 @@ public partial class HomeWindow : Window
 {
     private readonly Database _database;
     private readonly MainWindow _adminWindow;
+    private readonly DeviceService _device;
     private readonly DispatcherTimer _clockTimer;
     private DateTime _lastRegistrationUtc = DateTime.MinValue;
 
-    public HomeWindow(Database database, MainWindow adminWindow)
+    public HomeWindow(Database database, MainWindow adminWindow, DeviceService device)
     {
         _database = database;
         _adminWindow = adminWindow;
+        _device = device;
         InitializeComponent();
 
         _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -45,6 +47,33 @@ public partial class HomeWindow : Window
         var now = DateTime.Now;
         ClockText.Text = JalaliDate.ToPersianDigits(now.ToString("HH:mm:ss", CultureInfo.InvariantCulture));
         DateText.Text = JalaliDate.FormatDate(now);
+        UpdateDeviceStatus();
+    }
+
+    private void UpdateDeviceStatus()
+    {
+        if (_device.IsConnected && _device.IsReady)
+        {
+            var port = _device.PortName;
+            SetDeviceStatus(
+                string.IsNullOrWhiteSpace(port) ? "دستگاه متصل و آماده است" : $"دستگاه متصل و آماده است ({port})",
+                Color.FromRgb(34, 197, 94));
+        }
+        else if (_device.IsConnected)
+        {
+            SetDeviceStatus("دستگاه وصل است؛ در حال راه‌اندازی", Color.FromRgb(245, 158, 11));
+        }
+        else
+        {
+            SetDeviceStatus("دستگاه متصل نیست | جست‌وجوی خودکار فعال است", Color.FromRgb(239, 68, 68));
+        }
+    }
+
+    private void SetDeviceStatus(string message, Color color)
+    {
+        HomeDeviceStatusText.Text = message;
+        HomeDeviceStatusDot.Fill = new SolidColorBrush(color);
+        DeviceStatusBadge.Background = new SolidColorBrush(Color.FromArgb(42, color.R, color.G, color.B));
     }
 
     private void OpenAdmin_Click(object sender, RoutedEventArgs e)

@@ -25,7 +25,7 @@ public partial class App : System.Windows.Application
             adminWindow.StartBackgroundServices();
             adminWindow.Hide();
 
-            var homeWindow = new HomeWindow(database, adminWindow);
+            var homeWindow = new HomeWindow(database, adminWindow, adminWindow.Device);
             MainWindow = homeWindow;
             homeWindow.Show();
         }

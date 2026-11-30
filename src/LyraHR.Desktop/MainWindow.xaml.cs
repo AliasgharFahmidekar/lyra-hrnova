@@ -62,6 +62,8 @@ public partial class MainWindow : Window
     }
 
 
+    public DeviceService Device => _device;
+
     public void StartBackgroundServices()
     {
         if (_monitorStarted) return;
