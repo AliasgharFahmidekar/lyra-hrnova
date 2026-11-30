@@ -201,6 +201,32 @@
         </DockPanel>
       </TabItem>
 
+      <TabItem Header="⚠️  ورودهای بدون خروج">
+        <DockPanel Margin="12">
+          <Border DockPanel.Dock="Top" Background="White" CornerRadius="14" Padding="14" Margin="0,8,0,8">
+            <StackPanel>
+              <TextBlock Text="ورودهای نیازمند تعیین ساعت خروج" FontSize="20" FontWeight="Bold" Foreground="#1E293B" Margin="3"/>
+              <TextBlock Text="این ورودها تا وقتی مدیریت ساعت خروج را مشخص نکند، هیچ زمانی به کارکرد کارمند اضافه نمی‌کنند. هر مورد مربوط به تاریخ خودش است." Foreground="#64748B" TextWrapping="Wrap" Margin="3,0,3,8"/>
+              <StackPanel Orientation="Horizontal">
+                <Button Content="ثبت ساعت خروج برای مورد انتخاب‌شده" Click="SetPendingExit_Click" Background="#059669" Foreground="White"/>
+                <Button Content="بروزرسانی فهرست" Click="RefreshPendingEntries_Click"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Background="White" CornerRadius="14" Padding="12">
+            <DataGrid x:Name="PendingAttendanceGrid" SelectionMode="Single">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="شماره پرسنلی" Binding="{Binding EmployeeNumber}" Width="*"/>
+                <DataGridTextColumn Header="نام کارمند" Binding="{Binding EmployeeName}" Width="2*"/>
+                <DataGridTextColumn Header="زمان ورود ثبت‌نشده از نظر خروج" Binding="{Binding TimestampText}" Width="2*"/>
+                <DataGridTextColumn Header="منبع ثبت" Binding="{Binding Source}" Width="*"/>
+                <DataGridTextColumn Header="توضیحات" Binding="{Binding Note}" Width="2*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+
       <TabItem Header="📊  کارکرد کارکنان">
         <DockPanel Margin="12">
           <StackPanel DockPanel.Dock="Top">
@@ -303,6 +329,17 @@
                 <TextBlock Text="🪪  ثبت تردد با شماره پرسنلی در صفحه اصلی" FontSize="18" FontWeight="Bold" Margin="4"/>
                 <TextBlock Text="در صورت فعال‌سازی، افراد می‌توانند بدون ورود به پنل مدیریت و از صفحه ساعت، با وارد کردن شماره پرسنلی خود ورود یا خروج ثبت کنند. این روش به‌تنهایی هویت فرد را اثبات نمی‌کند." Foreground="#64748B" TextWrapping="Wrap" Margin="4"/>
                 <CheckBox x:Name="PublicAttendanceEnabledCheckBox" Content="فعال‌سازی ثبت ورود و خروج با شماره پرسنلی در صفحه اصلی" Margin="6,12" FontSize="14"/>
+
+                <Separator Margin="4,12"/>
+                <TextBlock Text="🕚  خروج خودکار در پایان روز" FontSize="18" FontWeight="Bold" Margin="4"/>
+                <TextBlock Text="در صورت فعال بودن، اگر کارمند تا ساعت تعیین‌شده خروج ثبت نکرده باشد، در همان تاریخ و دقیقاً در ساعت تنظیم‌شده برای او خروج خودکار ایجاد می‌شود؛ حتی اگر برنامه بعد از نیمه‌شب این موضوع را بررسی کند." Foreground="#64748B" TextWrapping="Wrap" Margin="4"/>
+                <CheckBox x:Name="AutoCheckoutEnabledCheckBox" Content="فعال‌سازی ثبت خودکار خروج برای ورودهای بدون خروج" Margin="6,10" FontSize="14"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,2,4,8">
+                  <TextBlock Text="ساعت ثبت خروج خودکار (۲۴ ساعته)" VerticalAlignment="Center" Foreground="#475569"/>
+                  <TextBox x:Name="AutoCheckoutTimeBox" Width="110" Text="23:00" FlowDirection="LeftToRight" HorizontalContentAlignment="Center" MaxLength="5"/>
+                </StackPanel>
+                <TextBlock Text="ورودهایی که پس از ساعت تعیین‌شده ثبت شوند، با زمان خروجِ قبل از ورود بسته نمی‌شوند و برای بررسی مدیریت باقی می‌مانند. این تنظیم فقط بر ورودهایی که پس از فعال‌سازی قابلیت ثبت شده‌اند اعمال می‌شود." Foreground="#64748B" TextWrapping="Wrap" Margin="4,0,4,10" FontSize="12"/>
+
                 <Button Content="ذخیره تنظیمات" Click="SavePublicSettings_Click" Background="#059669" Foreground="White" HorizontalAlignment="Right"/>
               </StackPanel>
             </Border>
