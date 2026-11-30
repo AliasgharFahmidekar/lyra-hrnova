@@ -10,6 +10,7 @@ on:
       - docs/attendance-desktop-spec
     paths:
       - 'src/**'
+      - 'tests/**'
       - 'installer/**'
       - '.github/workflows/windows-desktop.yml'
   workflow_dispatch:
@@ -30,7 +31,10 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Restore
-        run: dotnet restore src/LyraHR.Desktop/LyraHR.Desktop.csproj
+        run: dotnet restore tests/LyraHR.Tests/LyraHR.Tests.csproj
+
+      - name: Test attendance workflows
+        run: dotnet test tests/LyraHR.Tests/LyraHR.Tests.csproj --configuration Release --no-restore
 
       - name: Build
         run: dotnet build src/LyraHR.Desktop/LyraHR.Desktop.csproj --configuration Release --no-restore
