@@ -57,23 +57,23 @@ public partial class HomeWindow : Window
             var port = _device.PortName;
             SetDeviceStatus(
                 string.IsNullOrWhiteSpace(port) ? "دستگاه متصل و آماده است" : $"دستگاه متصل و آماده است ({port})",
-                Color.FromRgb(34, 197, 94));
+                System.Windows.Media.Color.FromRgb(34, 197, 94));
         }
         else if (_device.IsConnected)
         {
-            SetDeviceStatus("دستگاه وصل است؛ در حال راه‌اندازی", Color.FromRgb(245, 158, 11));
+            SetDeviceStatus("دستگاه وصل است؛ در حال راه‌اندازی", System.Windows.Media.Color.FromRgb(245, 158, 11));
         }
         else
         {
-            SetDeviceStatus("دستگاه متصل نیست | جست‌وجوی خودکار فعال است", Color.FromRgb(239, 68, 68));
+            SetDeviceStatus("دستگاه متصل نیست | جست‌وجوی خودکار فعال است", System.Windows.Media.Color.FromRgb(239, 68, 68));
         }
     }
 
-    private void SetDeviceStatus(string message, Color color)
+    private void SetDeviceStatus(string message, System.Windows.Media.Color color)
     {
         HomeDeviceStatusText.Text = message;
         HomeDeviceStatusDot.Fill = new SolidColorBrush(color);
-        DeviceStatusBadge.Background = new SolidColorBrush(Color.FromArgb(42, color.R, color.G, color.B));
+        DeviceStatusBadge.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(42, color.R, color.G, color.B));
     }
 
     private void OpenAdmin_Click(object sender, RoutedEventArgs e)
@@ -132,8 +132,8 @@ public partial class HomeWindow : Window
     {
         AttendanceFeedbackText.Text = message;
         AttendanceFeedbackText.Foreground = success
-            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(5, 150, 105))
-            : new SolidColorBrush(System.Windows.Media.Color.FromRgb(185, 28, 28));
+            ? new SolidColorBrush(System.Windows.Media.System.Windows.Media.Color.FromRgb(5, 150, 105))
+            : new SolidColorBrush(System.Windows.Media.System.Windows.Media.Color.FromRgb(185, 28, 28));
     }
 
     public void ShowPublicScreen()
