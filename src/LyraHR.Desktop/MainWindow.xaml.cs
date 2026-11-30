@@ -111,9 +111,9 @@ public partial class MainWindow : Window
 
         // A newly enabled rule must not rewrite older unresolved attendance records.
         if (autoEnabled && !wasAutoEnabled)
-            _db.SetSetting("automatic_checkout_enabled_since", DateTime.Now.ToString("O"));
+            _db.SetSetting("automatic_checkout_enabled_since", DateTime.Today.ToString("O"));
         else if (autoEnabled && string.IsNullOrWhiteSpace(_db.GetSetting("automatic_checkout_enabled_since")))
-            _db.SetSetting("automatic_checkout_enabled_since", DateTime.Now.ToString("O"));
+            _db.SetSetting("automatic_checkout_enabled_since", DateTime.Today.ToString("O"));
 
         System.Windows.Application.Current.Windows.OfType<HomeWindow>().FirstOrDefault()?.RefreshSettings();
         SetFooter("تنظیمات نُوا ذخیره شد.");
@@ -156,7 +156,7 @@ public partial class MainWindow : Window
 
         var events = _db.GetAttendance();
         var candidates = AttendanceWorkflow.GetAutomaticCheckoutCandidates(
-            events, enabled: true, checkoutTime, now, enabledSince);
+            events, enabled: true, checkoutTime: checkoutTime, now: now, enabledSince: enabledSince);
 
         var changed = false;
         foreach (var candidate in candidates)
