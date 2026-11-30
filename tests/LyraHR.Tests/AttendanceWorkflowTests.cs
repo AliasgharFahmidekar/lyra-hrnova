@@ -65,6 +65,51 @@ public sealed class AttendanceWorkflowTests
     }
 
     [Fact]
+    public void AutomaticCheckout_AtTheConfiguredMinute_IsDueImmediately()
+    {
+        var entry = Event(1, Day.AddHours(17), "ورود");
+
+        var candidates = AttendanceWorkflow.GetAutomaticCheckoutCandidates(
+            new[] { entry }, true, TimeSpan.FromHours(23), Day.AddHours(23), Day.AddDays(-1));
+
+        var candidate = Assert.Single(candidates);
+        Assert.Equal(Day.AddHours(23), candidate.ExitAt);
+    }
+
+    [Fact]
+    public void ExistingExit_PreventsAutomaticCheckoutAndDuplicateClosure()
+    {
+        var entry = Event(1, Day.AddHours(17), "ورود");
+        var exit = Event(2, Day.AddHours(21), "خروج");
+
+        var candidates = AttendanceWorkflow.GetAutomaticCheckoutCandidates(
+            new[] { entry, exit }, true, TimeSpan.FromHours(23), Day.AddDays(1), Day.AddDays(-1));
+
+        Assert.Empty(candidates);
+    }
+
+    [Fact]
+    public void AutomaticCheckout_HandlesSeveralEmployeesAndDatesIndependently()
+    {
+        var firstEmployee = Event(1, Day.AddHours(17), "ورود", employeeId: 7);
+        var secondEmployee = Event(2, Day.AddHours(18), "ورود", employeeId: 8);
+        var priorDayEmployee = Event(3, Day.AddDays(-1).AddHours(17), "ورود", employeeId: 9);
+        var priorDayExit = Event(4, Day.AddDays(-1).AddHours(20), "خروج", employeeId: 9);
+
+        var candidates = AttendanceWorkflow.GetAutomaticCheckoutCandidates(
+            new[] { firstEmployee, secondEmployee, priorDayEmployee, priorDayExit },
+            true,
+            TimeSpan.FromHours(23),
+            Day.AddDays(1),
+            Day.AddDays(-2));
+
+        Assert.Equal(2, candidates.Count);
+        Assert.Contains(candidates, x => x.Entry.EmployeeId == 7 && x.ExitAt == Day.AddHours(23));
+        Assert.Contains(candidates, x => x.Entry.EmployeeId == 8 && x.ExitAt == Day.AddHours(23));
+        Assert.DoesNotContain(candidates, x => x.Entry.EmployeeId == 9);
+    }
+
+    [Fact]
     public void AutomaticCheckout_DoesNotRunBeforeConfiguredTime()
     {
         var entry = Event(1, Day.AddHours(17), "ورود");
