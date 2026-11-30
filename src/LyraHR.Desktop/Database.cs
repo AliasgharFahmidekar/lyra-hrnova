@@ -90,15 +90,80 @@ public sealed class Database
         return new Employee { Id=r.GetInt64(0),EmployeeNumber=r.GetString(1),FirstName=r.GetString(2),LastName=r.GetString(3),Department=r.GetString(4),JobTitle=r.GetString(5),Mobile=r.GetString(6),Email=r.GetString(7),Status=r.GetString(8),FingerprintId=r.IsDBNull(9)?null:r.GetInt32(9),CreatedAt=DateTime.Parse(r.GetString(10)) };
     }
 
-    public void AddAttendance(Employee e, int confidence, string type, string source="اثر انگشت", string note="")
+    public void AddAttendance(Employee e, int confidence, string type, string source="اثر انگشت", string note="", DateTime? timestamp=null)
     {
+        if (type is not ("ورود" or "خروج"))
+            throw new ArgumentOutOfRangeException(nameof(type), "نوع تردد باید ورود یا خروج باشد.");
+
+        var eventTime = timestamp ?? DateTime.Now;
         using var c=Open(); c.Open(); using var tx=c.BeginTransaction();
         using var cmd=c.CreateCommand(); cmd.Transaction=tx;
         cmd.CommandText="""INSERT INTO attendance_events(employee_id,employee_number,employee_name,fingerprint_id,event_type,timestamp,confidence,source,note) VALUES(@eid,@no,@name,@fp,@type,@time,@confidence,@source,@note)""";
         cmd.Parameters.AddWithValue("@eid",e.Id); cmd.Parameters.AddWithValue("@no",e.EmployeeNumber); cmd.Parameters.AddWithValue("@name",e.FullName);
-        cmd.Parameters.AddWithValue("@fp",e.FingerprintId??-1); cmd.Parameters.AddWithValue("@type",type); cmd.Parameters.AddWithValue("@time",DateTime.Now.ToString("O"));
+        cmd.Parameters.AddWithValue("@fp",e.FingerprintId??-1); cmd.Parameters.AddWithValue("@type",type); cmd.Parameters.AddWithValue("@time",eventTime.ToString("O"));
         cmd.Parameters.AddWithValue("@confidence",confidence); cmd.Parameters.AddWithValue("@source",source); cmd.Parameters.AddWithValue("@note",note); cmd.ExecuteNonQuery();
-        tx.Commit(); Audit("attendance."+type,$"{e.EmployeeNumber} {e.FullName}");
+        tx.Commit(); Audit("attendance."+type,$"{e.EmployeeNumber} {e.FullName} | {eventTime:O}");
+    }
+
+    public List<AttendanceEvent> GetOpenAttendanceEntries() =>
+        AttendanceWorkflow.GetOpenEntries(GetAttendance()).ToList();
+
+    public bool TryAddAutomaticCheckout(AttendanceEvent openEntry, DateTime exitAt)
+    {
+        if (!AttendanceWorkflow.IsValidManualExit(openEntry, exitAt))
+            return false;
+
+        using var c = Open();
+        c.Open();
+        using var tx = c.BeginTransaction();
+
+        using (var latest = c.CreateCommand())
+        {
+            latest.Transaction = tx;
+            latest.CommandText = """
+                SELECT id, event_type, timestamp
+                FROM attendance_events
+                WHERE employee_id=@employeeId AND timestamp>=@dayStart AND timestamp<@dayEnd
+                ORDER BY timestamp DESC, id DESC
+                LIMIT 1
+                """;
+            latest.Parameters.AddWithValue("@employeeId", openEntry.EmployeeId);
+            latest.Parameters.AddWithValue("@dayStart", openEntry.Timestamp.Date.ToString("O"));
+            latest.Parameters.AddWithValue("@dayEnd", openEntry.Timestamp.Date.AddDays(1).ToString("O"));
+
+            using var reader = latest.ExecuteReader();
+            if (!reader.Read() ||
+                reader.GetInt64(0) != openEntry.Id ||
+                reader.GetString(1) != "ورود" ||
+                DateTime.Parse(reader.GetString(2)) != openEntry.Timestamp)
+            {
+                tx.Rollback();
+                return false;
+            }
+        }
+
+        using (var insert = c.CreateCommand())
+        {
+            insert.Transaction = tx;
+            insert.CommandText = """
+                INSERT INTO attendance_events(
+                    employee_id,employee_number,employee_name,fingerprint_id,event_type,
+                    timestamp,confidence,source,note)
+                VALUES(@eid,@number,@name,@fingerprint,'خروج',@time,0,'خروج خودکار',@note)
+                """;
+            insert.Parameters.AddWithValue("@eid", openEntry.EmployeeId);
+            insert.Parameters.AddWithValue("@number", openEntry.EmployeeNumber);
+            insert.Parameters.AddWithValue("@name", openEntry.EmployeeName);
+            insert.Parameters.AddWithValue("@fingerprint", openEntry.FingerprintId);
+            insert.Parameters.AddWithValue("@time", exitAt.ToString("O"));
+            insert.Parameters.AddWithValue("@note", "ثبت خودکار در ساعت تنظیم‌شده توسط مدیریت.");
+            insert.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        Audit("attendance.auto_exit",
+            $"{openEntry.EmployeeNumber} {openEntry.EmployeeName} | {openEntry.Timestamp:O} -> {exitAt:O}");
+        return true;
     }
 
     public List<AttendanceEvent> GetAttendance(DateTime? from=null, DateTime? to=null, string? search=null)
