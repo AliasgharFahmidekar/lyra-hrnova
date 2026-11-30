@@ -3,7 +3,7 @@
 **Current work branch:** feature/windows-desktop-mvp  
 **Desktop PR:** #2  
 **Build target:** Windows x64, .NET 8 WPF  
-**Status:** Per-employee work-hours reporting and visual refresh implemented; latest CI validation pending.
+**Status:** Manual timestamped attendance, pending-entry correction, automatic end-of-day checkout, and automated attendance workflow tests added; Windows CI validation pending.
 
 ## Implemented in the current branch
 
@@ -17,10 +17,13 @@
 - Enrollment and delete controls require an active serial connection and firmware command-reader availability.
 - Entry/Exit is inferred by alternating the last event per employee for the local calendar day.
 - Eight-second duplicate suppression per fingerprint ID.
-- Manual attendance entry with a mandatory reason.
+- Manual attendance entry with a mandatory reason, Jalali date selection, and an explicitly selected 24-hour time.
+- A dedicated management list for unmatched same-day entries, with a manual same-day checkout time correction action.
+- Optional automatic checkout at a configurable daily time. The event is timestamped at the configured time on the original attendance date, including catch-up after midnight or app restart.
+- Automatic checkout is disabled by default and only applies to entries dated on or after the date the setting was enabled.
 - Date-filtered attendance event list.
 - Per-employee work-hours report with daily, current-month-to-date, and custom date range selection.
-- Work-hours report shows each employee separately: employee number, name, department, workdays, hours, unmatched entries, and current status.
+- Work-hours report shows each employee separately: employee number, name, department, completed workdays, completed hours, unmatched entries, and review status.
 - Work-hours report export to CSV and XLSX; raw event exports remain available.
 - SQLite backup with WAL checkpoint.
 - Windows x64 self-contained publish and Inno Setup per-user installer workflow.
@@ -36,7 +39,7 @@ Completed Entry→Exit intervals are accumulated for each employee. An unfinishe
 
 GitHub Actions workflow: .github/workflows/windows-desktop.yml
 
-It restores, builds, publishes a self-contained win-x64 app, creates the installer, and uploads build artifacts. A successful CI run proves compilation and packaging, not physical hardware operation.
+It restores and runs `tests/LyraHR.Tests`, then builds, publishes a self-contained win-x64 app, creates the installer, and uploads build artifacts. A successful CI run proves compilation, packaging, and the covered workflow rules, not physical hardware operation.
 
 ## Not yet implemented
 
@@ -45,7 +48,7 @@ It restores, builds, publishes a self-contained win-x64 app, creates the install
 - Device-side fingerprint slot inventory/reconciliation.
 - Employee bulk import.
 - Shift calendars, overnight shifts, grace periods, late/early/absence/overtime calculations.
-- Jalali calendar widgets and PDF report export.
+- PDF report export.
 - Attendance edit/void with before/after audit history.
 - Login, user management, roles and permissions.
 - Backup restore wizard and automated retention policy.
@@ -83,3 +86,13 @@ The application starts at the signed-in Windows user's session when the installe
 - دوره «ماه جاری» از ابتدای ماه شمسی آغاز می‌شود، نه ماه میلادی.
 - تاریخ‌های ذخیره‌شده در SQLite بدون مهاجرت و به‌صورت DateTime استاندارد باقی می‌مانند تا داده‌های قدیمی حفظ شوند.
 - برای لوگوی نهایی باید فایل‌های nova-logo.png و nova-logo.ico در assets/branding قبل از Build قرار بگیرند؛ این امکان در UI مدیریت وجود ندارد.
+
+
+## Automated attendance workflow coverage
+- Entry without an exit stays pending and contributes zero completed work time.
+- Valid entry/exit pairs calculate only the actual completed interval.
+- Automatic checkout respects the enable/disable flag, configured time, activation date, and an entry occurring after the configured cutoff.
+- A 17:00 entry with a 23:00 cutoff is stored as a 23:00 exit on that same date even when the process checks it after midnight.
+- A following-day fingerprint event starts a new day's entry while yesterday's unresolved entry remains pending.
+- Manual exit validation rejects an earlier time or a different calendar date.
+- Persian and Arabic numerals are accepted in the 24-hour time input; invalid time values are rejected.
