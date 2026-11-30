@@ -32,7 +32,10 @@ public partial class ManualAttendanceDialog : Window
         EmployeeBox.ItemsSource = employees;
 
         if (initialEmployee is not null)
+        {
             EmployeeBox.SelectedItem = employees.FirstOrDefault(x => x.Id == initialEmployee.Id);
+            EmployeeBox.IsEnabled = false;
+        }
         if (EmployeeBox.SelectedIndex < 0 && employees.Count > 0)
             EmployeeBox.SelectedIndex = 0;
 
