@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private bool _exitRequested;
     private bool _closeNoticeShown;
     private bool _wifiFirstSwitchAttemptedForUsbSession;
+    private DateTime _lastWifiAttemptUtc = DateTime.MinValue;
     private readonly CancellationTokenSource _monitorCancellation = new();
     private readonly SemaphoreSlim _scanRequested = new(0, 1);
     private Forms.NotifyIcon? _trayIcon;
@@ -408,6 +409,12 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(ssid) || string.IsNullOrWhiteSpace(password))
             return false;
 
+        // Avoid blocking the monitor repeatedly while a powered-off or
+        // out-of-range access point is unavailable.
+        if (DateTime.UtcNow - _lastWifiAttemptUtc < TimeSpan.FromSeconds(12))
+            return false;
+        _lastWifiAttemptUtc = DateTime.UtcNow;
+
         var host = _db.GetSetting("wifi_host");
         if (string.IsNullOrWhiteSpace(host)) host = "192.168.4.1";
         if (!int.TryParse(_db.GetSetting("wifi_port"), out var port) || port is < 1 or > 65535)
@@ -424,7 +431,7 @@ public partial class MainWindow : Window
 
             await WifiNetworkService.ConnectToDeviceAccessPointAsync(ssid, password, cancellationToken);
             var connected = await _device.ConnectWifiAndIdentifyAsync(
-                host, port, TimeSpan.FromSeconds(20), cancellationToken);
+                host, port, TimeSpan.FromSeconds(12), cancellationToken);
 
             if (!connected)
             {
@@ -487,7 +494,7 @@ public partial class MainWindow : Window
             try
             {
                 var identified = await _device.ConnectAndIdentifyAsync(
-                    port, TimeSpan.FromSeconds(4), cancellationToken);
+                    port, TimeSpan.FromSeconds(12), cancellationToken);
                 if (identified)
                 {
                     Dispatcher.BeginInvoke(new Action(() =>
