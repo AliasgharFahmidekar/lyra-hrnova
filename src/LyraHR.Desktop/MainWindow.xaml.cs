@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private bool _closeNoticeShown;
     private bool _wifiFirstSwitchAttemptedForUsbSession;
     private DateTime _lastWifiAttemptUtc = DateTime.MinValue;
+    private DateTime _lastUsbPriorityProbeUtc = DateTime.MinValue;
     private readonly CancellationTokenSource _monitorCancellation = new();
     private readonly SemaphoreSlim _scanRequested = new(0, 1);
     private Forms.NotifyIcon? _trayIcon;
@@ -310,6 +311,25 @@ public partial class MainWindow : Window
                 }
                 else
                 {
+                    if (_device.IsWifiConnected &&
+                        string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "usb_first", StringComparison.OrdinalIgnoreCase) &&
+                        DateTime.UtcNow - _lastUsbPriorityProbeUtc >= TimeSpan.FromSeconds(30) &&
+                        !_deviceOperationInProgress)
+                    {
+                        _lastUsbPriorityProbeUtc = DateTime.UtcNow;
+                        var candidatePorts = DeviceService.AvailablePorts();
+                        if (candidatePorts.Length > 0)
+                        {
+                            // A USB cable may have been attached while Wi-Fi was active.
+                            // Try the preferred transport at a low frequency; on failure
+                            // the Wi-Fi path is immediately restored as fallback.
+                            _device.Disconnect();
+                            await ScanSerialPortsAsync(cancellationToken);
+                            if (!_device.IsConnected)
+                                await TryConnectWifiAsync(cancellationToken, force: true);
+                        }
+                    }
+
                     if (_device.IsUsbConnected &&
                         string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "wifi_first", StringComparison.OrdinalIgnoreCase) &&
                         (!_wifiFirstSwitchAttemptedForUsbSession ||
@@ -442,10 +462,15 @@ public partial class MainWindow : Window
 
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                DeviceDetails.Text = $"دستگاه از طریق Wi-Fi آماده است | {ssid} | {host}:{port}";
-                DeviceStatusText.Text = "Wi-Fi متصل و آماده";
-                DeviceDot.Fill = System.Windows.Media.Brushes.LimeGreen;
-                SetFooter("ارتباط بی‌سیم با دستگاه برقرار شد.");
+                var sensorReady = _device.IsReady;
+                DeviceDetails.Text = sensorReady
+                    ? $"دستگاه از طریق Wi-Fi آماده است | {ssid} | {host}:{port}"
+                    : $"ارتباط Wi-Fi برقرار است؛ حسگر در حال راه‌اندازی است | {ssid} | {host}:{port}";
+                DeviceStatusText.Text = sensorReady ? "Wi-Fi متصل و آماده" : "Wi-Fi متصل؛ حسگر در حال راه‌اندازی";
+                DeviceDot.Fill = sensorReady
+                    ? System.Windows.Media.Brushes.LimeGreen
+                    : System.Windows.Media.Brushes.Goldenrod;
+                SetFooter(sensorReady ? "ارتباط بی‌سیم با دستگاه آماده است." : "شبکه متصل است؛ منتظر آماده‌شدن حسگر.");
                 AddLog("ارتباط Wi-Fi برقرار شد.");
             }));
             return true;
