@@ -50,6 +50,10 @@ WIFI_CLIENT = None
 WIFI_CLIENT_BUFFER = ""
 PENDING_COMMANDS = []
 WATCHDOG = None
+WIFI_SSID = None
+WIFI_PASSWORD = None
+WIFI_CREDENTIALS_PERSISTED = False
+WIFI_LAST_START_MS = 0
 
 
 def feed_watchdog():
@@ -108,13 +112,20 @@ def emit(event, **fields):
 
 
 def load_wifi_credentials():
+    global WIFI_SSID, WIFI_PASSWORD, WIFI_CREDENTIALS_PERSISTED
+    if WIFI_SSID and WIFI_PASSWORD:
+        return WIFI_SSID, WIFI_PASSWORD
+
     try:
         with open(WIFI_CONFIG_FILE, "r") as config_file:
             config = json.load(config_file)
             ssid = config.get("ssid")
             password = config.get("password")
             if ssid and password and len(password) >= 8:
-                return ssid, password
+                WIFI_SSID = ssid
+                WIFI_PASSWORD = password
+                WIFI_CREDENTIALS_PERSISTED = True
+                return WIFI_SSID, WIFI_PASSWORD
     except Exception:
         pass
 
@@ -123,22 +134,58 @@ def load_wifi_credentials():
     except Exception:
         device_id = "ESP32DEVICE"
 
-    ssid = "NOVA-" + device_id[-6:]
+    WIFI_SSID = "NOVA-" + device_id[-6:]
     try:
-        password = ubinascii.hexlify(os.urandom(8)).decode().upper()
+        WIFI_PASSWORD = ubinascii.hexlify(os.urandom(8)).decode().upper()
     except Exception:
-        password = ("NOVA" + device_id)[-16:]
+        WIFI_PASSWORD = ("NOVA" + device_id)[-16:]
 
+    temp_path = WIFI_CONFIG_FILE + ".tmp"
     try:
-        with open(WIFI_CONFIG_FILE, "w") as config_file:
-            json.dump({"ssid": ssid, "password": password}, config_file)
-    except Exception:
-        pass
-    return ssid, password
+        with open(temp_path, "w") as config_file:
+            json.dump({"ssid": WIFI_SSID, "password": WIFI_PASSWORD}, config_file)
+            try:
+                config_file.flush()
+            except Exception:
+                pass
 
+        # Rename only after the complete JSON file was written.
+        try:
+            os.remove(WIFI_CONFIG_FILE)
+        except Exception:
+            pass
+        os.rename(temp_path, WIFI_CONFIG_FILE)
+        try:
+            if hasattr(os, "sync"):
+                os.sync()
+        except Exception:
+            pass
+        WIFI_CREDENTIALS_PERSISTED = True
+    except Exception as error:
+        WIFI_CREDENTIALS_PERSISTED = False
+        try:
+            os.remove(temp_path)
+        except Exception:
+            pass
+        emit("wifi_warning", message="رمز Wi-Fi روی فایل‌سیستم ذخیره نشد؛ برای دریافت مجدد مشخصات شبکه پس از روشن‌شدن بعدی، اتصال USB لازم خواهد بود: %s" % error)
+
+    return WIFI_SSID, WIFI_PASSWORD
 
 def start_wifi_access_point():
-    global WIFI_AP, WIFI_SERVER
+    global WIFI_AP, WIFI_SERVER, WIFI_CLIENT, WIFI_CLIENT_BUFFER, WIFI_LAST_START_MS
+    WIFI_LAST_START_MS = time.ticks_ms()
+
+    # Release partially-created sockets from a previous failed start.
+    for old_socket in (WIFI_CLIENT, WIFI_SERVER):
+        if old_socket is not None:
+            try:
+                old_socket.close()
+            except Exception:
+                pass
+    WIFI_CLIENT = None
+    WIFI_SERVER = None
+    WIFI_CLIENT_BUFFER = ""
+
     if network is None or socket is None:
         emit("wifi_error", message="ماژول شبکه یا سوکت در این نسخه MicroPython در دسترس نیست.")
         return
@@ -209,6 +256,29 @@ def start_wifi_access_point():
         WIFI_AP = None
         WIFI_SERVER = None
         emit("wifi_error", message="راه‌اندازی Wi-Fi ناموفق بود: %s" % error)
+
+
+def ensure_wifi_service():
+    """Recover the AP/TCP listener if the radio or listener became inactive."""
+    global WIFI_AP, WIFI_SERVER
+    healthy = False
+    try:
+        healthy = (
+            WIFI_AP is not None and WIFI_AP.active() and
+            WIFI_SERVER is not None
+        )
+        if healthy and hasattr(WIFI_SERVER, "fileno"):
+            healthy = WIFI_SERVER.fileno() >= 0
+    except Exception:
+        healthy = False
+
+    if healthy:
+        return
+
+    if time.ticks_diff(time.ticks_ms(), WIFI_LAST_START_MS) < 5000:
+        return
+
+    start_wifi_access_point()
 
 
 def accept_wifi_client():
@@ -626,6 +696,9 @@ def process_command(sensor, command, source="usb"):
         elif action == "heartbeat":
             emit("heartbeat_ack", channel=source)
         elif action == "wifi_info":
+            if source != "usb":
+                emit("command_error", message="دریافت مشخصات محرمانه Wi-Fi فقط از مسیر USB مجاز است.")
+                return
             ssid, password = load_wifi_credentials()
             host = WIFI_HOST
             try:
@@ -659,6 +732,7 @@ def process_command(sensor, command, source="usb"):
 
 def service_host_control_commands(sensor):
     """Keep control-plane heartbeats responsive during long sensor waits."""
+    ensure_wifi_service()
     command = read_command()
     if command is not None:
         action = command.get("cmd") if isinstance(command, dict) else None
@@ -716,6 +790,7 @@ def run():
     # sensor is unavailable and its connection is retried in the background.
     while not sensor_ready:
         feed_watchdog()
+        ensure_wifi_service()
         accept_wifi_client()
         service_host_control_commands(None)
         try:
@@ -741,6 +816,7 @@ def run():
     sensor_error_streak = 0
     while True:
         feed_watchdog()
+        ensure_wifi_service()
         accept_wifi_client()
 
         if PENDING_COMMANDS:
