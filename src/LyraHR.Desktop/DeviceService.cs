@@ -96,7 +96,14 @@ public sealed class DeviceService : IDisposable
         {
             Connect(portName);
             var identified = await ProbeTransportAsync(timeout, cancellationToken);
-            if (!identified) Disconnect(notify: false);
+            if (identified)
+            {
+                try { await PingAsync(cancellationToken); } catch { }
+            }
+            else
+            {
+                Disconnect(notify: false);
+            }
             return identified && IsUsbConnected;
         }
         catch (TimeoutException)
@@ -167,7 +174,14 @@ public sealed class DeviceService : IDisposable
 
             StatusChanged?.Invoke(this, $"اتصال Wi-Fi به دستگاه برقرار شد ({host}:{port})؛ در حال شناسایی کانال فرمان...");
             var identified = await ProbeTransportAsync(timeout, cancellationToken);
-            if (!identified) Disconnect(notify: false);
+            if (identified)
+            {
+                try { await PingAsync(cancellationToken); } catch { }
+            }
+            else
+            {
+                Disconnect(notify: false);
+            }
             return identified && IsWifiConnected;
         }
         catch
