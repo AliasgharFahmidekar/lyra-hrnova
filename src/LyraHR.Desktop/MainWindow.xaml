@@ -326,6 +326,20 @@
             <TextBlock Text="لوگوی نُوا و آیکون برنامه هنگام کامپایل از پوشه assets/branding به فایل اجرایی افزوده می‌شوند و از داخل برنامه قابل تغییر نیستند." Foreground="#64748B" TextWrapping="Wrap" Margin="8,0,8,10"/>
             <Border Background="White" CornerRadius="14" Padding="18" Margin="4">
               <StackPanel>
+                <TextBlock Text="📡  اولویت اتصال دستگاه" FontSize="18" FontWeight="Bold" Margin="4"/>
+                <TextBlock Text="نُوا هر دو مسیر USB و Wi-Fi را پایش می‌کند. در حالت Wi-Fi اول، پس از راه‌اندازی اولیه و دریافت اطلاعات شبکه از برد، برنامه مستقیماً به نقطه‌دسترسی اختصاصی ESP32 وصل می‌شود؛ در صورت عدم دسترسی، USB را امتحان می‌کند." Foreground="#64748B" TextWrapping="Wrap" Margin="4"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,8,4,10">
+                  <TextBlock Text="روش ترجیحی اتصال" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,12,0"/>
+                  <ComboBox x:Name="ConnectionPriorityBox" Width="220" SelectedIndex="0">
+                    <ComboBoxItem Content="Wi-Fi سپس USB" Tag="wifi_first"/>
+                    <ComboBoxItem Content="USB سپس Wi-Fi" Tag="usb_first"/>
+                  </ComboBox>
+                </StackPanel>
+                <TextBlock Text="برای نخستین راه‌اندازی، در صورت نبود اطلاعات شبکه ذخیره‌شده، یک‌بار برد را با USB وصل کنید تا نام شبکه و رمز اختصاصی آن در تنظیمات محلی این رایانه ثبت شود. پس از آن اتصال بی‌سیم خودکار است." Foreground="#64748B" TextWrapping="Wrap" Margin="4,0,4,10" FontSize="12"/>
+              </StackPanel>
+            </Border>
+            <Border Background="White" CornerRadius="14" Padding="18" Margin="4">
+              <StackPanel>
                 <TextBlock Text="🪪  ثبت تردد با شماره پرسنلی در صفحه اصلی" FontSize="18" FontWeight="Bold" Margin="4"/>
                 <TextBlock Text="در صورت فعال‌سازی، افراد می‌توانند بدون ورود به پنل مدیریت و از صفحه ساعت، با وارد کردن شماره پرسنلی خود ورود یا خروج ثبت کنند. این روش به‌تنهایی هویت فرد را اثبات نمی‌کند." Foreground="#64748B" TextWrapping="Wrap" Margin="4"/>
                 <CheckBox x:Name="PublicAttendanceEnabledCheckBox" Content="فعال‌سازی ثبت ورود و خروج با شماره پرسنلی در صفحه اصلی" Margin="6,12" FontSize="14"/>
