@@ -49,6 +49,15 @@ WIFI_SERVER = None
 WIFI_CLIENT = None
 WIFI_CLIENT_BUFFER = ""
 PENDING_COMMANDS = []
+WATCHDOG = None
+
+
+def feed_watchdog():
+    if WATCHDOG is not None:
+        try:
+            WATCHDOG.feed()
+        except Exception:
+            pass
 
 # Onboard status LED (GPIO2 on the target ESP32 DevKit variant).
 # Normal/idle state is OFF.
@@ -89,7 +98,7 @@ def emit(event, **fields):
     if WIFI_CLIENT is not None:
         try:
             WIFI_CLIENT.settimeout(0.2)
-            WIFI_CLIENT.send(line.encode("utf-8"))
+            WIFI_CLIENT.sendall(line.encode("utf-8"))
         except Exception:
             try:
                 WIFI_CLIENT.close()
@@ -182,6 +191,10 @@ def accept_wifi_client():
 
     try:
         client.settimeout(0)
+        try:
+            client.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        except Exception:
+            pass
     except Exception:
         try:
             client.setblocking(False)
@@ -310,6 +323,7 @@ class AS608:
     def _read_exact(self, count, deadline):
         result = bytearray()
         while len(result) < count:
+            feed_watchdog()
             if time.ticks_diff(deadline, time.ticks_ms()) <= 0:
                 raise OSError("پاسخی از درگاه سریال حسگر دریافت نشد.")
             available = self.uart.any()
@@ -464,6 +478,7 @@ class AS608:
              message="انگشت خود را روی حسگر قرار دهید و ثابت نگه دارید.")
         start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
+            feed_watchdog()
             service_host_control_commands(self)
             code = self.capture_image()
             if code == 0x00:
@@ -514,6 +529,7 @@ class AS608:
     def wait_until_finger_removed(self):
         no_finger = 0
         while no_finger < 2:
+            feed_watchdog()
             service_host_control_commands(self)
             try:
                 code = self.capture_image()
@@ -628,6 +644,13 @@ def run():
     # Keep the access point available from startup. This removes the Wi-Fi
     # bring-up delay during USB failures and supports Wi-Fi-first deployments.
     start_wifi_access_point()
+    global WATCHDOG
+    try:
+        # Recover automatically from a hard firmware stall. All known blocking
+        # sensor and fingerprint-wait loops feed this watchdog.
+        WATCHDOG = machine.WDT(timeout=8000)
+    except Exception:
+        WATCHDOG = None
     emit("boot", message="برنامه حضور و غیاب AS608 در حال راه‌اندازی است.")
     sensor = AS608()
     sensor_ready = False
@@ -635,6 +658,7 @@ def run():
     # Network and USB control traffic remain responsive while the fingerprint
     # sensor is unavailable and its connection is retried in the background.
     while not sensor_ready:
+        feed_watchdog()
         accept_wifi_client()
         service_host_control_commands(None)
         try:
@@ -652,11 +676,13 @@ def run():
         except Exception as error:
             emit("sensor_error", message=str(error))
             for _ in range(25):
+                feed_watchdog()
                 accept_wifi_client()
                 service_host_control_commands(None)
                 time.sleep_ms(100)
 
     while True:
+        feed_watchdog()
         accept_wifi_client()
 
         if PENDING_COMMANDS:
