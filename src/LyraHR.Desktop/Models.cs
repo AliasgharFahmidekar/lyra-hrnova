@@ -48,7 +48,8 @@ public sealed record DeviceMessage(
     [property: JsonPropertyName("ssid")] string? Ssid = null,
     [property: JsonPropertyName("password")] string? Password = null,
     [property: JsonPropertyName("host")] string? Host = null,
-    [property: JsonPropertyName("port")] int? Port = null);
+    [property: JsonPropertyName("port")] int? Port = null,
+    [property: JsonPropertyName("persisted")] bool? Persisted = null);
 
 
 public sealed class WorkHoursRow
