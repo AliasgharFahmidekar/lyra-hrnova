@@ -121,10 +121,42 @@ public sealed class DeviceService : IDisposable
         Disconnect(notify: false);
         ResetSessionState();
 
-        var client = new TcpClient { NoDelay = true };
+        var deadline = DateTime.UtcNow + timeout;
+        TcpClient? client = null;
         try
         {
-            await client.ConnectAsync(host, port).WaitAsync(timeout, cancellationToken);
+            // Wi-Fi association and DHCP can finish after netsh has returned.
+            // Retry short TCP connects rather than treating the first refusal as
+            // a dead device or waiting in one long, opaque connect call.
+            while (DateTime.UtcNow < deadline)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var candidate = new TcpClient { NoDelay = true };
+                try
+                {
+                    var remaining = deadline - DateTime.UtcNow;
+                    var attemptTimeout = remaining < TimeSpan.FromSeconds(2)
+                        ? remaining
+                        : TimeSpan.FromSeconds(2);
+                    await candidate.ConnectAsync(host, port).WaitAsync(attemptTimeout, cancellationToken);
+                    client = candidate;
+                    break;
+                }
+                catch (Exception ex) when (ex is SocketException or TimeoutException)
+                {
+                    candidate.Dispose();
+                    var delay = deadline - DateTime.UtcNow;
+                    if (delay > TimeSpan.Zero)
+                        await Task.Delay(delay < TimeSpan.FromMilliseconds(400)
+                            ? delay
+                            : TimeSpan.FromMilliseconds(400), cancellationToken);
+                }
+            }
+
+            if (client is null)
+                throw new TimeoutException($"پاسخی از سرور Wi-Fi دستگاه در {host}:{port} دریافت نشد.");
+
+            try { client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true); } catch { }
             _tcpClient = client;
             _networkStream = client.GetStream();
             _networkReadCancellation = new CancellationTokenSource();
@@ -133,7 +165,7 @@ public sealed class DeviceService : IDisposable
             _networkReadTask = Task.Run(() => ReadNetworkAsync(stream, token), CancellationToken.None);
             StartHeartbeatLoop();
 
-            StatusChanged?.Invoke(this, $"اتصال Wi-Fi به دستگاه برقرار شد ({host}:{port})؛ در حال شناسایی حسگر...");
+            StatusChanged?.Invoke(this, $"اتصال Wi-Fi به دستگاه برقرار شد ({host}:{port})؛ در حال شناسایی کانال فرمان...");
             var identified = await ProbeTransportAsync(timeout, cancellationToken);
             if (!identified) Disconnect(notify: false);
             return identified && IsWifiConnected;
@@ -143,7 +175,7 @@ public sealed class DeviceService : IDisposable
             if (ReferenceEquals(_tcpClient, client))
                 Disconnect(notify: false);
             else
-                client.Dispose();
+                client?.Dispose();
             throw;
         }
     }
