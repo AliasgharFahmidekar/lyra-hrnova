@@ -327,7 +327,7 @@
             <Border Background="White" CornerRadius="14" Padding="18" Margin="4">
               <StackPanel>
                 <TextBlock Text="📡  اولویت اتصال دستگاه" FontSize="18" FontWeight="Bold" Margin="4"/>
-                <TextBlock Text="نُوا هر دو مسیر USB و Wi-Fi را پایش می‌کند. در حالت Wi-Fi اول، پس از راه‌اندازی اولیه و دریافت اطلاعات شبکه از برد، برنامه مستقیماً به نقطه‌دسترسی اختصاصی ESP32 وصل می‌شود؛ در صورت عدم دسترسی، USB را امتحان می‌کند." Foreground="#64748B" TextWrapping="Wrap" Margin="4"/>
+                <TextBlock Text="نُوا هر دو مسیر USB و Wi-Fi را پایش می‌کند. در حالت Wi-Fi اول، هنگام شروع برنامه ابتدا اتصال بی‌سیم را امتحان می‌کند و در صورت در دسترس نبودن شبکه، USB را بررسی می‌کند. اتصال USB فعال برای امتحان‌کردن Wi-Fi قطع نمی‌شود." Foreground="#64748B" TextWrapping="Wrap" Margin="4"/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,8,4,10">
                   <TextBlock Text="روش ترجیحی اتصال" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,12,0"/>
                   <ComboBox x:Name="ConnectionPriorityBox" Width="220" SelectedIndex="0">
@@ -335,7 +335,7 @@
                     <ComboBoxItem Content="USB سپس Wi-Fi" Tag="usb_first"/>
                   </ComboBox>
                 </StackPanel>
-                <TextBlock Text="برای نخستین راه‌اندازی، در صورت نبود اطلاعات شبکه ذخیره‌شده، یک‌بار برد را با USB وصل کنید تا نام شبکه و رمز اختصاصی آن در تنظیمات محلی این رایانه ثبت شود. پس از آن اتصال بی‌سیم خودکار است." Foreground="#64748B" TextWrapping="Wrap" Margin="4,0,4,10" FontSize="12"/>
+                <TextBlock Text="برای نخستین راه‌اندازی، برد را با USB وصل کنید تا نام شبکه و رمز اختصاصی آن در تنظیمات محلی این رایانه ثبت شود. برای استفاده از Wi-Fi در اجرای بعدی، برنامه را یک‌بار کامل ببندید و دوباره اجرا کنید؛ تا آن زمان اتصال USB فعال و پایدار باقی می‌ماند." Foreground="#64748B" TextWrapping="Wrap" Margin="4,0,4,10" FontSize="12"/>
               </StackPanel>
             </Border>
             <Border Background="White" CornerRadius="14" Padding="18" Margin="4">

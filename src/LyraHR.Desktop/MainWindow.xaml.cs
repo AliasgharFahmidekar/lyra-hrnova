@@ -23,7 +23,6 @@ public partial class MainWindow : Window
     private bool _monitorStarted;
     private bool _exitRequested;
     private bool _closeNoticeShown;
-    private bool _wifiFirstSwitchAttemptedForUsbSession;
     private DateTime _lastWifiAttemptUtc = DateTime.MinValue;
     private DateTime _lastUsbPriorityProbeUtc = DateTime.MinValue;
     private readonly CancellationTokenSource _monitorCancellation = new();
@@ -121,7 +120,6 @@ public partial class MainWindow : Window
         _db.SetSetting("connection_priority", connectionPriority);
         if (!string.Equals(connectionPriority, previousConnectionPriority, StringComparison.OrdinalIgnoreCase))
         {
-            _wifiFirstSwitchAttemptedForUsbSession = false;
             _device.Disconnect();
             RequestDeviceScan();
         }
@@ -330,21 +328,10 @@ public partial class MainWindow : Window
                         }
                     }
 
-                    if (_device.IsUsbConnected &&
-                        string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "wifi_first", StringComparison.OrdinalIgnoreCase) &&
-                        !_wifiFirstSwitchAttemptedForUsbSession &&
-                        !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_ssid")) &&
-                        !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_password")) &&
-                        !_deviceOperationInProgress)
-                    {
-                        // First USB discovery provisions the per-device Wi-Fi credentials.
-                        // With Wi-Fi-first selected, move to the AP once those credentials
-                        // are available, while retaining USB as the automatic fallback.
-                        _wifiFirstSwitchAttemptedForUsbSession = true;
-                        _device.Disconnect();
-                        if (!await TryConnectWifiAsync(cancellationToken, force: true))
-                            await ScanSerialPortsAsync(cancellationToken);
-                    }
+                    // Never tear down a healthy USB session merely to migrate to Wi-Fi.
+                    // Wi-Fi remains the preferred transport during the next discovery cycle
+                    // (for example after the application is restarted), while USB stays live.
+
 
                     var activePort = _device.PortName;
                     var availablePorts = DeviceService.AvailablePorts();
@@ -730,7 +717,13 @@ public partial class MainWindow : Window
                 AddLog("نقطه‌دسترسی بی‌سیم آماده است: " + (m.Ssid ?? "NOVA"));
                 break;
             case "wifi_error":
-                AddLog("خطای Wi-Fi برد: " + (m.Message ?? "نامشخص"));
+                var wifiError = "راه‌اندازی Wi-Fi روی ESP32 ناموفق بود: " + (m.Message ?? "علت نامشخص");
+                AddLog(wifiError);
+                if (_device.IsUsbConnected)
+                {
+                    DeviceDetails.Text = wifiError + "؛ اتصال USB حفظ شده است.";
+                    SetFooter("ارتباط USB فعال است؛ خطای Wi-Fi را در رویدادهای دستگاه بررسی کنید.");
+                }
                 break;
             case "wifi_warning":
                 AddLog("هشدار Wi-Fi برد: " + (m.Message ?? "نامشخص"));

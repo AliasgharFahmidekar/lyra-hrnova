@@ -196,6 +196,11 @@ def start_wifi_access_point():
         if ap_interface is None:
             ap_interface = network.AP_IF
         ap = network.WLAN(ap_interface)
+        # Reconfigure from a known inactive state before advertising the AP.
+        try:
+            ap.active(False)
+        except Exception:
+            pass
 
         configured = False
         # Current MicroPython uses ssid/key/security; older releases used
@@ -214,6 +219,10 @@ def start_wifi_access_point():
             ap.config(max_clients=1)
         except Exception:
             pass
+        try:
+            ap.config(hidden=False)
+        except Exception:
+            pass
 
         if not configured:
             try:
@@ -230,11 +239,17 @@ def start_wifi_access_point():
             pass
 
         ap.active(True)
-        for _ in range(30):
+        for _ in range(50):
             feed_watchdog()
             if ap.active():
                 break
             time.sleep_ms(100)
+        if not ap.active():
+            raise OSError("ESP32 Access Point did not become active.")
+
+        ip_address = ap.ifconfig()[0]
+        if not ip_address or ip_address == "0.0.0.0":
+            raise OSError("ESP32 Access Point has no IPv4 address.")
 
         server = socket.socket()
         try:
@@ -250,7 +265,6 @@ def start_wifi_access_point():
 
         WIFI_AP = ap
         WIFI_SERVER = server
-        ip_address = ap.ifconfig()[0]
         emit("wifi_ready", ssid=ssid, host=ip_address, port=WIFI_PORT)
     except Exception as error:
         WIFI_AP = None
