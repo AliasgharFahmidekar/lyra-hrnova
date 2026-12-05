@@ -15,6 +15,16 @@ from machine import UART, Pin
 import time
 import sys
 import json
+import os
+import ubinascii
+import machine
+
+try:
+    import network
+    import socket
+except ImportError:
+    network = None
+    socket = None
 
 try:
     import select as uselect
@@ -30,6 +40,14 @@ SENSOR_UART_ID = 2
 SENSOR_TX_PIN = 17
 SENSOR_RX_PIN = 16
 SENSOR_TARGET_BAUDRATE = 115200
+WIFI_PORT = 8765
+WIFI_HOST = "192.168.4.1"
+WIFI_CONFIG_FILE = "nova_wifi.json"
+
+WIFI_AP = None
+WIFI_SERVER = None
+WIFI_CLIENT = None
+WIFI_CLIENT_BUFFER = ""
 
 # Onboard status LED (GPIO2 on the target ESP32 DevKit variant).
 # Normal/idle state is OFF.
@@ -57,11 +75,165 @@ def led_error():
 def emit(event, **fields):
     message = {"event": event}
     message.update(fields)
+    line = json.dumps(message) + "\n"
     try:
-        sys.stdout.write(json.dumps(message) + "\n")
+        sys.stdout.write(line)
         sys.stdout.flush()
     except Exception:
         pass
+
+    # Keep USB diagnostics available while delivering the same events to the
+    # active TCP client. A stalled Wi-Fi client must never stop fingerprinting.
+    global WIFI_CLIENT
+    if WIFI_CLIENT is not None:
+        try:
+            WIFI_CLIENT.settimeout(0.2)
+            WIFI_CLIENT.send(line.encode("utf-8"))
+        except Exception:
+            try:
+                WIFI_CLIENT.close()
+            except Exception:
+                pass
+            WIFI_CLIENT = None
+
+
+def load_wifi_credentials():
+    try:
+        with open(WIFI_CONFIG_FILE, "r") as config_file:
+            config = json.load(config_file)
+            ssid = config.get("ssid")
+            password = config.get("password")
+            if ssid and password and len(password) >= 8:
+                return ssid, password
+    except Exception:
+        pass
+
+    try:
+        device_id = ubinascii.hexlify(machine.unique_id()).decode().upper()
+    except Exception:
+        device_id = "ESP32DEVICE"
+
+    ssid = "NOVA-" + device_id[-6:]
+    try:
+        password = ubinascii.hexlify(os.urandom(8)).decode().upper()
+    except Exception:
+        password = ("NOVA" + device_id)[-16:]
+
+    try:
+        with open(WIFI_CONFIG_FILE, "w") as config_file:
+            json.dump({"ssid": ssid, "password": password}, config_file)
+    except Exception:
+        pass
+    return ssid, password
+
+
+def start_wifi_access_point():
+    global WIFI_AP, WIFI_SERVER
+    if network is None or socket is None:
+        emit("wifi_error", message="ماژول شبکه یا سوکت در این نسخه MicroPython در دسترس نیست.")
+        return
+
+    try:
+        ssid, password = load_wifi_credentials()
+        ap = network.WLAN(network.AP_IF)
+        ap.active(True)
+        try:
+            ap.config(essid=ssid, password=password,
+                     authmode=network.AUTH_WPA2_PSK)
+        except Exception:
+            ap.config(essid=ssid, password=password)
+
+        for _ in range(30):
+            if ap.active():
+                break
+            time.sleep_ms(100)
+
+        server = socket.socket()
+        try:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        except Exception:
+            pass
+        server.bind(("0.0.0.0", WIFI_PORT))
+        server.listen(1)
+        try:
+            server.settimeout(0)
+        except Exception:
+            server.setblocking(False)
+
+        WIFI_AP = ap
+        WIFI_SERVER = server
+        ip_address = ap.ifconfig()[0]
+        emit("wifi_ready", ssid=ssid, host=ip_address, port=WIFI_PORT)
+    except Exception as error:
+        WIFI_AP = None
+        WIFI_SERVER = None
+        emit("wifi_error", message="راه‌اندازی Wi-Fi ناموفق بود: %s" % error)
+
+
+def accept_wifi_client():
+    global WIFI_CLIENT, WIFI_CLIENT_BUFFER
+    if WIFI_SERVER is None:
+        return
+    try:
+        client, address = WIFI_SERVER.accept()
+    except Exception:
+        return
+
+    try:
+        client.settimeout(0)
+    except Exception:
+        try:
+            client.setblocking(False)
+        except Exception:
+            pass
+
+    if WIFI_CLIENT is not None:
+        try:
+            WIFI_CLIENT.close()
+        except Exception:
+            pass
+
+    WIFI_CLIENT = client
+    WIFI_CLIENT_BUFFER = ""
+    emit("wifi_client_connected", address=address[0])
+
+
+def read_wifi_commands():
+    global WIFI_CLIENT, WIFI_CLIENT_BUFFER
+    if WIFI_CLIENT is None:
+        return []
+
+    try:
+        data = WIFI_CLIENT.recv(1024)
+        if not data:
+            try:
+                WIFI_CLIENT.close()
+            except Exception:
+                pass
+            WIFI_CLIENT = None
+            WIFI_CLIENT_BUFFER = ""
+            return []
+
+        WIFI_CLIENT_BUFFER += data.decode("utf-8")
+        if len(WIFI_CLIENT_BUFFER) > 8192:
+            WIFI_CLIENT_BUFFER = ""
+            emit("command_error", message="بافر فرمان Wi-Fi بیش از حد بزرگ شد.")
+            return []
+
+        commands = []
+        while "\n" in WIFI_CLIENT_BUFFER:
+            line, WIFI_CLIENT_BUFFER = WIFI_CLIENT_BUFFER.split("\n", 1)
+            line = line.strip()
+            if line:
+                try:
+                    commands.append(json.loads(line))
+                except Exception:
+                    emit("command_error", message="فرمان JSON از طریق Wi-Fi نامعتبر است.")
+        return commands
+    except Exception:
+        # Non-blocking sockets report "would block" when no complete packet
+        # is available. Keep the connection alive and retry on the next loop.
+        return []
 
 
 class AS608Error(Exception):
@@ -380,7 +552,7 @@ def read_command():
         return None
 
 
-def process_command(sensor, command):
+def process_command(sensor, command, source="usb"):
     if not isinstance(command, dict):
         return
     action = command.get("cmd")
@@ -396,6 +568,18 @@ def process_command(sensor, command):
             sensor.delete(fingerprint_id)
             emit("delete_success", id=fingerprint_id,
                  template_count=sensor.template_count())
+        elif action == "heartbeat":
+            emit("heartbeat_ack", channel=source)
+        elif action == "wifi_info":
+            ssid, password = load_wifi_credentials()
+            host = WIFI_HOST
+            try:
+                if WIFI_AP is not None:
+                    host = WIFI_AP.ifconfig()[0]
+            except Exception:
+                pass
+            emit("wifi_info", ssid=ssid, password=password,
+                 host=host, port=WIFI_PORT)
         elif action == "ping":
             try:
                 count = sensor.template_count()
@@ -416,6 +600,9 @@ def process_command(sensor, command):
 
 
 def run():
+    # Keep the access point available from startup. This removes the Wi-Fi
+    # bring-up delay during USB failures and supports Wi-Fi-first deployments.
+    start_wifi_access_point()
     emit("boot", message="برنامه حضور و غیاب AS608 در حال راه‌اندازی است.")
     sensor = AS608()
     while True:
@@ -436,10 +623,15 @@ def run():
             time.sleep_ms(2500)
 
     while True:
+        accept_wifi_client()
+
         command = read_command()
         if command is not None:
-            process_command(sensor, command)
-            continue
+            process_command(sensor, command, source="usb")
+
+        wifi_commands = read_wifi_commands()
+        for wifi_command in wifi_commands:
+            process_command(sensor, wifi_command, source="wifi")
 
         try:
             code = sensor.capture_image()
