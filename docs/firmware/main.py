@@ -707,7 +707,8 @@ def process_command(sensor, command, source="usb"):
             except Exception:
                 pass
             emit("wifi_info", ssid=ssid, password=password,
-                 host=host, port=WIFI_PORT)
+                 host=host, port=WIFI_PORT,
+                 persisted=WIFI_CREDENTIALS_PERSISTED)
         elif action == "ping":
             if sensor is None:
                 emit("sensor_error", message="کانال ارتباطی فعال است؛ حسگر اثر انگشت هنوز آماده نیست.")
