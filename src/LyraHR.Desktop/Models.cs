@@ -44,7 +44,11 @@ public sealed record DeviceMessage(
     [property: JsonPropertyName("baudrate")] int? BaudRate = null,
     [property: JsonPropertyName("command_reader")] bool? CommandReader = null,
     [property: JsonPropertyName("message")] string? Message = null,
-    [property: JsonPropertyName("stage")] string? Stage = null);
+    [property: JsonPropertyName("stage")] string? Stage = null,
+    [property: JsonPropertyName("ssid")] string? Ssid = null,
+    [property: JsonPropertyName("password")] string? Password = null,
+    [property: JsonPropertyName("host")] string? Host = null,
+    [property: JsonPropertyName("port")] int? Port = null);
 
 
 public sealed class WorkHoursRow
