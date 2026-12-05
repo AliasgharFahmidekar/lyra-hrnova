@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private bool _monitorStarted;
     private bool _exitRequested;
     private bool _closeNoticeShown;
+    private bool _wifiFirstSwitchAttemptedForUsbSession;
     private readonly CancellationTokenSource _monitorCancellation = new();
     private readonly SemaphoreSlim _scanRequested = new(0, 1);
     private Forms.NotifyIcon? _trayIcon;
@@ -45,6 +46,8 @@ public partial class MainWindow : Window
         PublicAttendanceEnabledCheckBox.IsChecked = string.Equals(_db.GetSetting("public_attendance_enabled"), "true", StringComparison.OrdinalIgnoreCase);
         AutoCheckoutEnabledCheckBox.IsChecked = string.Equals(_db.GetSetting("automatic_checkout_enabled"), "true", StringComparison.OrdinalIgnoreCase);
         AutoCheckoutTimeBox.Text = _db.GetSetting("automatic_checkout_time") ?? "23:00";
+        var connectionPriority = _db.GetSetting("connection_priority") ?? "wifi_first";
+        ConnectionPriorityBox.SelectedIndex = string.Equals(connectionPriority, "usb_first", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         _device.MessageReceived += Device_MessageReceived;
         _device.StatusChanged += Device_StatusChanged;
         RefreshPorts(); RefreshEmployees(); RefreshAttendance(); RefreshPendingEntries(); RefreshDashboard(); RefreshWorkHours();
@@ -110,6 +113,16 @@ public partial class MainWindow : Window
         _db.SetSetting("automatic_checkout_enabled", autoEnabled ? "true" : "false");
         _db.SetSetting("automatic_checkout_time",
             $"{(int)checkoutTime.TotalHours:00}:{checkoutTime.Minutes:00}");
+
+        var connectionPriority = (ConnectionPriorityBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "wifi_first";
+        var previousConnectionPriority = _db.GetSetting("connection_priority") ?? "wifi_first";
+        _db.SetSetting("connection_priority", connectionPriority);
+        if (!string.Equals(connectionPriority, previousConnectionPriority, StringComparison.OrdinalIgnoreCase))
+        {
+            _wifiFirstSwitchAttemptedForUsbSession = false;
+            _device.Disconnect();
+            RequestDeviceScan();
+        }
 
         // A newly enabled rule must not rewrite older unresolved attendance records.
         if (autoEnabled && !wasAutoEnabled)
@@ -292,10 +305,26 @@ public partial class MainWindow : Window
 
                 if (!_device.IsConnected)
                 {
-                    await ScanSerialPortsAsync(cancellationToken);
+                    await ScanConnectionsAsync(cancellationToken);
                 }
                 else
                 {
+                    if (_device.IsUsbConnected &&
+                        string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "wifi_first", StringComparison.OrdinalIgnoreCase) &&
+                        !_wifiFirstSwitchAttemptedForUsbSession &&
+                        !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_ssid")) &&
+                        !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_password")) &&
+                        !_deviceOperationInProgress)
+                    {
+                        // First USB discovery provisions the per-device Wi-Fi credentials.
+                        // With Wi-Fi-first selected, move to the AP once those credentials
+                        // are available, while retaining USB as the automatic fallback.
+                        _wifiFirstSwitchAttemptedForUsbSession = true;
+                        _device.Disconnect();
+                        if (!await TryConnectWifiAsync(cancellationToken))
+                            await ScanSerialPortsAsync(cancellationToken);
+                    }
+
                     var activePort = _device.PortName;
                     var availablePorts = DeviceService.AvailablePorts();
                     if (!string.IsNullOrWhiteSpace(activePort) &&
@@ -352,6 +381,83 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task ScanConnectionsAsync(CancellationToken cancellationToken)
+    {
+        var wifiFirst = string.Equals(
+            _db.GetSetting("connection_priority") ?? "wifi_first",
+            "wifi_first",
+            StringComparison.OrdinalIgnoreCase);
+
+        if (wifiFirst)
+        {
+            if (await TryConnectWifiAsync(cancellationToken))
+                return;
+            await ScanSerialPortsAsync(cancellationToken);
+            return;
+        }
+
+        await ScanSerialPortsAsync(cancellationToken);
+        if (!_device.IsConnected)
+            await TryConnectWifiAsync(cancellationToken);
+    }
+
+    private async Task<bool> TryConnectWifiAsync(CancellationToken cancellationToken)
+    {
+        var ssid = _db.GetSetting("wifi_ssid");
+        var password = _db.GetSetting("wifi_password");
+        if (string.IsNullOrWhiteSpace(ssid) || string.IsNullOrWhiteSpace(password))
+            return false;
+
+        var host = _db.GetSetting("wifi_host");
+        if (string.IsNullOrWhiteSpace(host)) host = "192.168.4.1";
+        if (!int.TryParse(_db.GetSetting("wifi_port"), out var port) || port is < 1 or > 65535)
+            port = 8765;
+
+        try
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                DeviceDetails.Text = "در حال اتصال ویندوز به شبکه اختصاصی دستگاه: " + ssid;
+                DeviceStatusText.Text = "در حال اتصال Wi-Fi";
+                DeviceDot.Fill = System.Windows.Media.Brushes.Goldenrod;
+            }));
+
+            await WifiNetworkService.ConnectToDeviceAccessPointAsync(ssid, password, cancellationToken);
+            var connected = await _device.ConnectWifiAndIdentifyAsync(
+                host, port, TimeSpan.FromSeconds(20), cancellationToken);
+
+            if (!connected)
+            {
+                _device.Disconnect(notify: false);
+                return false;
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                DeviceDetails.Text = $"دستگاه از طریق Wi-Fi آماده است | {ssid} | {host}:{port}";
+                DeviceStatusText.Text = "Wi-Fi متصل و آماده";
+                DeviceDot.Fill = System.Windows.Media.Brushes.LimeGreen;
+                SetFooter("ارتباط بی‌سیم با دستگاه برقرار شد.");
+                AddLog("ارتباط Wi-Fi برقرار شد.");
+            }));
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _device.Disconnect(notify: false);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                DeviceDetails.Text = "اتصال Wi-Fi برقرار نشد؛ مسیر جایگزین بررسی می‌شود. " + ex.Message;
+                AddLog("اتصال Wi-Fi ناموفق بود: " + ex.Message);
+            }));
+            return false;
+        }
+    }
+
     private async Task ScanSerialPortsAsync(CancellationToken cancellationToken)
     {
         string[] ports;
@@ -387,8 +493,10 @@ public partial class MainWindow : Window
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         PortBox.SelectedItem = port;
-                        DeviceDetails.Text = $"دستگاه ESP32 روی {port} شناسایی شد؛ وضعیت حسگر در حال بررسی است.";
+                        DeviceDetails.Text = $"دستگاه ESP32 از طریق USB روی {port} شناسایی شد؛ اطلاعات Wi-Fi دریافت می‌شود.";
                         SetFooter($"دستگاه روی {port} شناسایی شد.");
+                    }));
+                    try { await _device.RequestWifiInfoAsync(cancellationToken); } catch { }
                     }));
                     return;
                 }
@@ -413,7 +521,7 @@ public partial class MainWindow : Window
             if (_device.IsConnected) return;
             DeviceDot.Fill = System.Windows.Media.Brushes.Orange;
             DeviceStatusText.Text = "در جست‌وجوی دستگاه";
-            DeviceDetails.Text = "دستگاه متصل نیست. برنامه به‌صورت خودکار پورت‌های سریال را بررسی می‌کند و پس از اتصال USB دوباره تلاش خواهد کرد.";
+            DeviceDetails.Text = "دستگاه متصل نیست. برنامه بر اساس اولویت انتخاب‌شده، شبکه Wi-Fi اختصاصی و پورت‌های USB را خودکار بررسی می‌کند.";
             SetFooter("در انتظار اتصال خودکار ESP32...");
         }));
     }
@@ -551,9 +659,28 @@ public partial class MainWindow : Window
             case "ready":
                 _deviceCapacity = m.Capacity;
                 _commandReaderAvailable = m.CommandReader == true;
-                DeviceDot.Fill = System.Windows.Media.Brushes.LimeGreen; DeviceStatusText.Text = "دستگاه آماده";
-                DeviceDetails.Text = $"آماده | ظرفیت: {m.Capacity} | قالب ذخیره‌شده: {m.TemplateCount} | Baud: {m.BaudRate} | کانال فرمان: {(m.CommandReader == true ? "فعال" : "غیرفعال")}";
+                DeviceDot.Fill = System.Windows.Media.Brushes.LimeGreen;
+                DeviceStatusText.Text = _device.ConnectionDescription + " آماده";
+                DeviceDetails.Text = $"{_device.ConnectionDescription} | ظرفیت: {m.Capacity} | قالب ذخیره‌شده: {m.TemplateCount} | Baud: {m.BaudRate} | کانال فرمان: {(m.CommandReader == true ? "فعال" : "غیرفعال")}";
                 AddLog(DeviceDetails.Text); break;
+            case "wifi_info":
+                if (!string.IsNullOrWhiteSpace(m.Ssid) && !string.IsNullOrWhiteSpace(m.Password))
+                {
+                    _db.SetSetting("wifi_ssid", m.Ssid);
+                    _db.SetSetting("wifi_password", m.Password);
+                    _db.SetSetting("wifi_host", string.IsNullOrWhiteSpace(m.Host) ? "192.168.4.1" : m.Host);
+                    _db.SetSetting("wifi_port", (m.Port ?? 8765).ToString());
+                    AddLog("اطلاعات شبکه اختصاصی Wi-Fi دستگاه در این رایانه ذخیره شد: " + m.Ssid);
+                    if (string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "wifi_first", StringComparison.OrdinalIgnoreCase))
+                        RequestDeviceScan();
+                }
+                break;
+            case "wifi_ready":
+                AddLog("نقطه‌دسترسی بی‌سیم آماده است: " + (m.Ssid ?? "NOVA"));
+                break;
+            case "wifi_error":
+                AddLog("خطای Wi-Fi برد: " + (m.Message ?? "نامشخص"));
+                break;
             case "sensor_error": case "sensor_warning": case "command_error":
                 DeviceDot.Fill = System.Windows.Media.Brushes.Orange;
                 DeviceStatusText.Text = "خطای حسگر / فرمان";
