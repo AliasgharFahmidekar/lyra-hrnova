@@ -27,19 +27,22 @@ public static class WifiNetworkService
             var profile = BuildProfile(ssid, password);
             await File.WriteAllTextAsync(profilePath, profile, new UTF8Encoding(false), cancellationToken);
 
-            // The profile may already exist from a previous run. In that case
-            // Windows can still connect with the saved profile, so do not abort.
+            // Replace an older profile too: the ESP32 may have regenerated
+            // its per-device password after its filesystem was reset.
             try
             {
                 await RunNetshAsync(
-                    new[] { "wlan", "add", "profile", $"filename={profilePath}", "user=current" },
+                    new[] { "wlan", "delete", "profile", $"name={ssid}" },
                     cancellationToken);
             }
             catch
             {
-                // A failed add can mean "profile already installed". The
-                // subsequent connect attempt provides the definitive result.
+                // Missing profile is expected on the first setup.
             }
+
+            await RunNetshAsync(
+                new[] { "wlan", "add", "profile", $"filename={profilePath}", "user=current" },
+                cancellationToken);
 
             // Trigger a fresh scan and wait briefly for the board's AP to
             // appear. This is more reliable after an ESP32 reboot than issuing
