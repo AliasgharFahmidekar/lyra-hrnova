@@ -23,6 +23,7 @@ public sealed class DeviceService : IDisposable
     private readonly object _gate = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private TaskCompletionSource<bool>? _readySignal;
+    private TaskCompletionSource<bool>? _transportSignal;
     private volatile bool _isReady;
     private long _lastMessageUtcTicks;
     private bool _disposed;
@@ -94,9 +95,9 @@ public sealed class DeviceService : IDisposable
         try
         {
             Connect(portName);
-            var ready = await ProbeAsync(timeout, cancellationToken);
-            if (!ready) Disconnect(notify: false);
-            return ready && IsUsbConnected;
+            var identified = await ProbeTransportAsync(timeout, cancellationToken);
+            if (!identified) Disconnect(notify: false);
+            return identified && IsUsbConnected;
         }
         catch (TimeoutException)
         {
@@ -133,9 +134,9 @@ public sealed class DeviceService : IDisposable
             StartHeartbeatLoop();
 
             StatusChanged?.Invoke(this, $"اتصال Wi-Fi به دستگاه برقرار شد ({host}:{port})؛ در حال شناسایی حسگر...");
-            var ready = await ProbeAsync(timeout, cancellationToken);
-            if (!ready) Disconnect(notify: false);
-            return ready && IsWifiConnected;
+            var identified = await ProbeTransportAsync(timeout, cancellationToken);
+            if (!identified) Disconnect(notify: false);
+            return identified && IsWifiConnected;
         }
         catch
         {
@@ -151,6 +152,7 @@ public sealed class DeviceService : IDisposable
     {
         _isReady = false;
         _readySignal = null;
+        _transportSignal = null;
         Interlocked.Exchange(ref _lastMessageUtcTicks, 0);
         lock (_gate) _buffer.Clear();
     }
@@ -240,6 +242,10 @@ public sealed class DeviceService : IDisposable
                     _isReady = true;
                     _readySignal?.TrySetResult(true);
                 }
+                else if (message.Event == "heartbeat_ack")
+                {
+                    _transportSignal?.TrySetResult(true);
+                }
                 else if (message.Event == "sensor_error")
                 {
                     _isReady = false;
@@ -251,6 +257,36 @@ public sealed class DeviceService : IDisposable
             {
                 StatusChanged?.Invoke(this, "پیام نامعتبر از دستگاه دریافت شد: " + line[..Math.Min(100, line.Length)]);
             }
+        }
+    }
+
+    public async Task<bool> ProbeTransportAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        if (!IsConnected) return false;
+
+        var signal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _transportSignal = signal;
+        try
+        {
+            await SendAsync(new { cmd = "heartbeat" }, cancellationToken);
+            await signal.Task.WaitAsync(timeout, cancellationToken);
+            return IsConnected;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (ReferenceEquals(_transportSignal, signal)) _transportSignal = null;
         }
     }
 
@@ -368,6 +404,8 @@ public sealed class DeviceService : IDisposable
         _isReady = false;
         _readySignal?.TrySetCanceled();
         _readySignal = null;
+        _transportSignal?.TrySetCanceled();
+        _transportSignal = null;
 
         _heartbeatCancellation?.Cancel();
         _heartbeatCancellation?.Dispose();
@@ -405,6 +443,7 @@ public sealed class DeviceService : IDisposable
         if (_disposed) return;
         _disposed = true;
         Disconnect(notify: false);
-        _writeLock.Dispose();
+        // Keep the semaphore alive until process shutdown: the heartbeat task
+        // may still be unwinding from cancellation on a different thread.
     }
 }
