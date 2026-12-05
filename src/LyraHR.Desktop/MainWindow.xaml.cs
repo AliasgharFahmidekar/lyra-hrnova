@@ -525,7 +525,6 @@ public partial class MainWindow : Window
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         PortBox.SelectedItem = port;
-                        _wifiFirstSwitchAttemptedForUsbSession = false;
                         DeviceDetails.Text = $"دستگاه ESP32 از طریق USB روی {port} شناسایی شد؛ اطلاعات Wi-Fi دریافت می‌شود.";
                         SetFooter($"دستگاه روی {port} شناسایی شد.");
                     }));
