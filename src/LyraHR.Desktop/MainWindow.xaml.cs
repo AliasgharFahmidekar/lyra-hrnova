@@ -731,6 +731,9 @@ public partial class MainWindow : Window
             case "wifi_error":
                 AddLog("خطای Wi-Fi برد: " + (m.Message ?? "نامشخص"));
                 break;
+            case "wifi_warning":
+                AddLog("هشدار Wi-Fi برد: " + (m.Message ?? "نامشخص"));
+                break;
             case "sensor_error": case "sensor_warning": case "command_error":
                 DeviceDot.Fill = System.Windows.Media.Brushes.Orange;
                 DeviceStatusText.Text = "خطای حسگر / فرمان";
