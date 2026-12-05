@@ -154,9 +154,17 @@ def start_wifi_access_point():
         # Current MicroPython uses ssid/key/security; older releases used
         # essid/password/authmode. Keep both forms for existing ESP32 images.
         try:
-            ap.config(ssid=ssid, key=password, security=3,
-                      channel=6, max_clients=1)
+            ap.config(ssid=ssid, key=password, security=3, channel=6)
             configured = True
+        except Exception:
+            try:
+                ap.config(ssid=ssid, key=password)
+                configured = True
+            except Exception:
+                pass
+
+        try:
+            ap.config(max_clients=1)
         except Exception:
             pass
 
