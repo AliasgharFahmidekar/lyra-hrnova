@@ -11,6 +11,7 @@ on:
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'docs/firmware/**'
       - 'installer/**'
       - '.github/workflows/windows-desktop.yml'
   workflow_dispatch:
@@ -24,6 +25,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate ESP32 firmware syntax
+        run: python -m py_compile docs/firmware/main.py docs/firmware/boot.py
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
