@@ -585,6 +585,9 @@ def process_command(sensor, command, source="usb"):
             emit("wifi_info", ssid=ssid, password=password,
                  host=host, port=WIFI_PORT)
         elif action == "ping":
+            if sensor is None:
+                emit("sensor_error", message="کانال ارتباطی فعال است؛ حسگر اثر انگشت هنوز آماده نیست.")
+                return
             try:
                 count = sensor.template_count()
             except Exception as count_error:
@@ -627,7 +630,13 @@ def run():
     start_wifi_access_point()
     emit("boot", message="برنامه حضور و غیاب AS608 در حال راه‌اندازی است.")
     sensor = AS608()
-    while True:
+    sensor_ready = False
+
+    # Network and USB control traffic remain responsive while the fingerprint
+    # sensor is unavailable and its connection is retried in the background.
+    while not sensor_ready:
+        accept_wifi_client()
+        service_host_control_commands(None)
         try:
             capacity = sensor.connect()
             try:
@@ -639,10 +648,13 @@ def run():
                  template_count=count, command_reader=(COMMAND_POLLER is not None))
             if COMMAND_POLLER is None:
                 emit("sensor_warning", message="کانال دریافت فرمان سریال از رایانه فعال نشده است؛ نسخه MicroPython و اجرای main.py را بررسی کنید.")
-            break
+            sensor_ready = True
         except Exception as error:
             emit("sensor_error", message=str(error))
-            time.sleep_ms(2500)
+            for _ in range(25):
+                accept_wifi_client()
+                service_host_control_commands(None)
+                time.sleep_ms(100)
 
     while True:
         accept_wifi_client()
