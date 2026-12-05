@@ -671,7 +671,25 @@ public partial class MainWindow : Window
     }
     private void Device_StatusChanged(object? sender, string message)
     {
-        Dispatcher.BeginInvoke(new Action(() => { DeviceDetails.Text = message; AddLog(message); SetFooter(message); }));
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            DeviceDetails.Text = message;
+            AddLog(message);
+            SetFooter(message);
+
+            // A dropped transport must also release any pending device operation.
+            // Otherwise a failed enrollment could leave background recovery disabled.
+            if (!_device.IsConnected)
+            {
+                if (_deviceOperationInProgress)
+                {
+                    _deviceOperationInProgress = false;
+                    _enrollingEmployee = null;
+                    EnrollmentStatus.Text = "ارتباط هنگام عملیات قطع شد؛ عملیات متوقف شد و پس از اتصال مجدد دوباره تلاش کنید.";
+                }
+                SetSearchingState();
+            }
+        }));
     }
     private void Device_MessageReceived(object? sender, DeviceMessage message)
     {
