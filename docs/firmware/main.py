@@ -640,6 +640,28 @@ def service_host_control_commands(sensor):
             PENDING_COMMANDS.append((wifi_command, "wifi"))
 
 
+
+def reconnect_sensor(sensor):
+    """Retry AS608 connection without dropping the USB/Wi-Fi control plane."""
+    while True:
+        for _ in range(10):
+            feed_watchdog()
+            accept_wifi_client()
+            service_host_control_commands(None)
+            time.sleep_ms(100)
+
+        try:
+            capacity = sensor.connect()
+            try:
+                count = sensor.template_count()
+            except Exception:
+                count = None
+            emit("ready", capacity=capacity, baudrate=sensor.baudrate,
+                 template_count=count, command_reader=(COMMAND_POLLER is not None))
+            return
+        except Exception as error:
+            emit("sensor_error", message="اتصال مجدد حسگر ناموفق بود؛ تلاش دوباره انجام می‌شود: %s" % error)
+
 def run():
     # Keep the access point available from startup. This removes the Wi-Fi
     # bring-up delay during USB failures and supports Wi-Fi-first deployments.
@@ -681,6 +703,7 @@ def run():
                 service_host_control_commands(None)
                 time.sleep_ms(100)
 
+    sensor_error_streak = 0
     while True:
         feed_watchdog()
         accept_wifi_client()
@@ -702,6 +725,7 @@ def run():
         try:
             code = sensor.capture_image()
             if code == 0x00:
+                sensor_error_streak = 0
                 sensor.image_to_character(1)
                 result = sensor.search(1)
                 if result is None:
@@ -716,13 +740,26 @@ def run():
                 # remains on the reader. Resume scanning only after removal.
                 sensor.wait_until_finger_removed()
             elif code in (0x02, 0x03):
+                sensor_error_streak = 0
                 time.sleep_ms(55)
             else:
+                sensor_error_streak += 1
                 emit("sensor_warning", message="کد خطا در دریافت تصویر: 0x%02X" % code)
-                time.sleep_ms(250)
+                if sensor_error_streak >= 5:
+                    emit("sensor_error", message="ارتباط حسگر ناپایدار است؛ تلاش برای اتصال مجدد...")
+                    reconnect_sensor(sensor)
+                    sensor_error_streak = 0
+                else:
+                    time.sleep_ms(250)
         except Exception as error:
+            sensor_error_streak += 1
             emit("sensor_warning", message=str(error))
-            time.sleep_ms(350)
+            if sensor_error_streak >= 5:
+                emit("sensor_error", message="ارتباط حسگر قطع شده است؛ تلاش برای اتصال مجدد...")
+                reconnect_sensor(sensor)
+                sensor_error_streak = 0
+            else:
+                time.sleep_ms(350)
 
 
 run()
