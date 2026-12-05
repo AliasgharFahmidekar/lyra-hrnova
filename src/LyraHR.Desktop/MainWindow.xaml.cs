@@ -312,7 +312,8 @@ public partial class MainWindow : Window
                 {
                     if (_device.IsUsbConnected &&
                         string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "wifi_first", StringComparison.OrdinalIgnoreCase) &&
-                        !_wifiFirstSwitchAttemptedForUsbSession &&
+                        (!_wifiFirstSwitchAttemptedForUsbSession ||
+                         DateTime.UtcNow - _lastWifiAttemptUtc >= TimeSpan.FromSeconds(30)) &&
                         !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_ssid")) &&
                         !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_password")) &&
                         !_deviceOperationInProgress)
@@ -322,7 +323,7 @@ public partial class MainWindow : Window
                         // are available, while retaining USB as the automatic fallback.
                         _wifiFirstSwitchAttemptedForUsbSession = true;
                         _device.Disconnect();
-                        if (!await TryConnectWifiAsync(cancellationToken))
+                        if (!await TryConnectWifiAsync(cancellationToken, force: true))
                             await ScanSerialPortsAsync(cancellationToken);
                     }
 
@@ -402,7 +403,7 @@ public partial class MainWindow : Window
             await TryConnectWifiAsync(cancellationToken);
     }
 
-    private async Task<bool> TryConnectWifiAsync(CancellationToken cancellationToken)
+    private async Task<bool> TryConnectWifiAsync(CancellationToken cancellationToken, bool force = false)
     {
         var ssid = _db.GetSetting("wifi_ssid");
         var password = _db.GetSetting("wifi_password");
@@ -411,7 +412,7 @@ public partial class MainWindow : Window
 
         // Avoid blocking the monitor repeatedly while a powered-off or
         // out-of-range access point is unavailable.
-        if (DateTime.UtcNow - _lastWifiAttemptUtc < TimeSpan.FromSeconds(12))
+        if (!force && DateTime.UtcNow - _lastWifiAttemptUtc < TimeSpan.FromSeconds(12))
             return false;
         _lastWifiAttemptUtc = DateTime.UtcNow;
 
