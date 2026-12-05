@@ -40,13 +40,34 @@ public static class WifiNetworkService
                 // subsequent connect attempt provides the definitive result.
             }
 
+            // Trigger a fresh scan and wait briefly for the board's AP to
+            // appear. This is more reliable after an ESP32 reboot than issuing
+            // a connect request against a stale Windows WLAN scan cache.
+            var scanDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(8);
+            var networkVisible = false;
+            while (DateTime.UtcNow < scanDeadline)
+            {
+                var scanOutput = await RunNetshAsync(
+                    new[] { "wlan", "show", "networks", "mode=bssid" },
+                    cancellationToken);
+                if (scanOutput.Contains(ssid, StringComparison.OrdinalIgnoreCase))
+                {
+                    networkVisible = true;
+                    break;
+                }
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+
+            if (!networkVisible)
+                throw new TimeoutException("شبکه اختصاصی دستگاه در جست‌وجوی Wi-Fi ویندوز دیده نشد: " + ssid);
+
             await RunNetshAsync(
                 new[] { "wlan", "connect", $"name={ssid}", $"ssid={ssid}" },
                 cancellationToken);
 
             // Windows reports that the request was submitted before the WLAN
             // association and DHCP negotiation are necessarily complete.
-            await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
         }
         finally
         {
@@ -90,7 +111,7 @@ public static class WifiNetworkService
             """;
     }
 
-    private static async Task RunNetshAsync(
+    private static async Task<string> RunNetshAsync(
         IEnumerable<string> arguments,
         CancellationToken cancellationToken)
     {
@@ -121,5 +142,7 @@ public static class WifiNetworkService
             throw new InvalidOperationException(
                 "اتصال خودکار به شبکه Wi-Fi دستگاه انجام نشد. " + details.Trim());
         }
+
+        return output;
     }
 }
