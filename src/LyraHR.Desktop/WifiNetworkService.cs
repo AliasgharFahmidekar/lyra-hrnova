@@ -26,9 +26,19 @@ public static class WifiNetworkService
             var profile = BuildProfile(ssid, password);
             await File.WriteAllTextAsync(profilePath, profile, new UTF8Encoding(false), cancellationToken);
 
-            await RunNetshAsync(
-                new[] { "wlan", "add", "profile", $"filename={profilePath}", "user=current" },
-                cancellationToken);
+            // The profile may already exist from a previous run. In that case
+            // Windows can still connect with the saved profile, so do not abort.
+            try
+            {
+                await RunNetshAsync(
+                    new[] { "wlan", "add", "profile", $"filename={profilePath}", "user=current" },
+                    cancellationToken);
+            }
+            catch
+            {
+                // A failed add can mean "profile already installed". The
+                // subsequent connect attempt provides the definitive result.
+            }
 
             await RunNetshAsync(
                 new[] { "wlan", "connect", $"name={ssid}", $"ssid={ssid}" },
@@ -61,6 +71,7 @@ public static class WifiNetworkService
               </SSIDConfig>
               <connectionType>ESS</connectionType>
               <connectionMode>manual</connectionMode>
+              <autoSwitch>false</autoSwitch>
               <MSM>
                 <security>
                   <authEncryption>
