@@ -145,15 +145,38 @@ def start_wifi_access_point():
 
     try:
         ssid, password = load_wifi_credentials()
-        ap = network.WLAN(network.AP_IF)
-        ap.active(True)
-        try:
-            ap.config(essid=ssid, password=password,
-                     authmode=network.AUTH_WPA2_PSK)
-        except Exception:
-            ap.config(essid=ssid, password=password)
+        ap_interface = getattr(network.WLAN, "IF_AP", None)
+        if ap_interface is None:
+            ap_interface = network.AP_IF
+        ap = network.WLAN(ap_interface)
 
+        configured = False
+        # Current MicroPython uses ssid/key/security; older releases used
+        # essid/password/authmode. Keep both forms for existing ESP32 images.
+        try:
+            ap.config(ssid=ssid, key=password, security=3,
+                      channel=6, max_clients=1)
+            configured = True
+        except Exception:
+            pass
+
+        if not configured:
+            try:
+                ap.config(essid=ssid, password=password,
+                          authmode=network.AUTH_WPA2_PSK, channel=6)
+                configured = True
+            except Exception:
+                ap.config(essid=ssid, password=password)
+                configured = True
+
+        try:
+            ap.config(pm=network.WLAN.PM_NONE)
+        except Exception:
+            pass
+
+        ap.active(True)
         for _ in range(30):
+            feed_watchdog()
             if ap.active():
                 break
             time.sleep_ms(100)
@@ -218,6 +241,9 @@ def read_wifi_commands():
         return []
 
     try:
+        # Keep the fingerprint scan loop non-blocking; emit() temporarily uses
+        # a short send timeout, so restore non-blocking mode before every read.
+        WIFI_CLIENT.settimeout(0)
         data = WIFI_CLIENT.recv(1024)
         if not data:
             try:
@@ -494,6 +520,7 @@ class AS608:
         start = time.ticks_ms()
         no_finger = 0
         while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
+            feed_watchdog()
             service_host_control_commands(self)
             code = self.capture_image()
             if code == 0x02:
