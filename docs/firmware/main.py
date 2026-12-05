@@ -48,6 +48,7 @@ WIFI_AP = None
 WIFI_SERVER = None
 WIFI_CLIENT = None
 WIFI_CLIENT_BUFFER = ""
+PENDING_COMMANDS = []
 
 # Onboard status LED (GPIO2 on the target ESP32 DevKit variant).
 # Normal/idle state is OFF.
@@ -463,6 +464,7 @@ class AS608:
              message="انگشت خود را روی حسگر قرار دهید و ثابت نگه دارید.")
         start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
+            service_host_control_commands(self)
             code = self.capture_image()
             if code == 0x00:
                 return True
@@ -477,6 +479,7 @@ class AS608:
         start = time.ticks_ms()
         no_finger = 0
         while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
+            service_host_control_commands(self)
             code = self.capture_image()
             if code == 0x02:
                 no_finger += 1
@@ -511,6 +514,7 @@ class AS608:
     def wait_until_finger_removed(self):
         no_finger = 0
         while no_finger < 2:
+            service_host_control_commands(self)
             try:
                 code = self.capture_image()
                 if code == 0x02:
@@ -599,6 +603,24 @@ def process_command(sensor, command, source="usb"):
             emit("command_error", message=str(error))
 
 
+def service_host_control_commands(sensor):
+    """Keep control-plane heartbeats responsive during long sensor waits."""
+    command = read_command()
+    if command is not None:
+        action = command.get("cmd") if isinstance(command, dict) else None
+        if action in ("heartbeat", "ping", "wifi_info"):
+            process_command(sensor, command, source="usb")
+        else:
+            PENDING_COMMANDS.append((command, "usb"))
+
+    for wifi_command in read_wifi_commands():
+        action = wifi_command.get("cmd") if isinstance(wifi_command, dict) else None
+        if action in ("heartbeat", "ping", "wifi_info"):
+            process_command(sensor, wifi_command, source="wifi")
+        else:
+            PENDING_COMMANDS.append((wifi_command, "wifi"))
+
+
 def run():
     # Keep the access point available from startup. This removes the Wi-Fi
     # bring-up delay during USB failures and supports Wi-Fi-first deployments.
@@ -624,6 +646,12 @@ def run():
 
     while True:
         accept_wifi_client()
+
+        if PENDING_COMMANDS:
+            pending = PENDING_COMMANDS[:]
+            del PENDING_COMMANDS[:]
+            for pending_command, pending_source in pending:
+                process_command(sensor, pending_command, source=pending_source)
 
         command = read_command()
         if command is not None:
