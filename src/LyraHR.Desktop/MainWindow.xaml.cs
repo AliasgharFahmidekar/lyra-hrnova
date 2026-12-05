@@ -497,7 +497,6 @@ public partial class MainWindow : Window
                         SetFooter($"دستگاه روی {port} شناسایی شد.");
                     }));
                     try { await _device.RequestWifiInfoAsync(cancellationToken); } catch { }
-                    }));
                     return;
                 }
             }
