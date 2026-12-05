@@ -332,8 +332,7 @@ public partial class MainWindow : Window
 
                     if (_device.IsUsbConnected &&
                         string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "wifi_first", StringComparison.OrdinalIgnoreCase) &&
-                        (!_wifiFirstSwitchAttemptedForUsbSession ||
-                         DateTime.UtcNow - _lastWifiAttemptUtc >= TimeSpan.FromSeconds(30)) &&
+                        !_wifiFirstSwitchAttemptedForUsbSession &&
                         !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_ssid")) &&
                         !string.IsNullOrWhiteSpace(_db.GetSetting("wifi_password")) &&
                         !_deviceOperationInProgress)
@@ -526,6 +525,7 @@ public partial class MainWindow : Window
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         PortBox.SelectedItem = port;
+                        _wifiFirstSwitchAttemptedForUsbSession = false;
                         DeviceDetails.Text = $"دستگاه ESP32 از طریق USB روی {port} شناسایی شد؛ اطلاعات Wi-Fi دریافت می‌شود.";
                         SetFooter($"دستگاه روی {port} شناسایی شد.");
                     }));
