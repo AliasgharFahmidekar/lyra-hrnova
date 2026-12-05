@@ -15,7 +15,8 @@ public sealed class DeviceConnectionProtocolTests
               "ssid": "NOVA-ABC123",
               "password": "0123456789ABCDEF",
               "host": "192.168.4.1",
-              "port": 8765
+              "port": 8765,
+              "persisted": true
             }
             """;
 
@@ -29,6 +30,7 @@ public sealed class DeviceConnectionProtocolTests
         Assert.Equal("0123456789ABCDEF", message.Password);
         Assert.Equal("192.168.4.1", message.Host);
         Assert.Equal(8765, message.Port);
+        Assert.True(message.Persisted);
     }
 
     [Fact]
