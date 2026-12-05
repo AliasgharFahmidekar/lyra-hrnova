@@ -721,6 +721,8 @@ public partial class MainWindow : Window
                     _db.SetSetting("wifi_host", string.IsNullOrWhiteSpace(m.Host) ? "192.168.4.1" : m.Host);
                     _db.SetSetting("wifi_port", (m.Port ?? 8765).ToString());
                     AddLog("اطلاعات شبکه اختصاصی Wi-Fi دستگاه در این رایانه ذخیره شد: " + m.Ssid);
+                    if (m.Persisted == false)
+                        AddLog("هشدار: برد نتوانست رمز Wi-Fi را روی فایل‌سیستم پایدار ذخیره کند؛ پس از راه‌اندازی مجدد، برای دریافت رمز تازه USB لازم است.");
                     if (string.Equals(_db.GetSetting("connection_priority") ?? "wifi_first", "wifi_first", StringComparison.OrdinalIgnoreCase))
                         RequestDeviceScan();
                 }
