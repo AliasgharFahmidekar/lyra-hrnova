@@ -54,14 +54,13 @@ public partial class HomeWindow : Window
     {
         if (_device.IsConnected && _device.IsReady)
         {
-            var port = _device.PortName;
             SetDeviceStatus(
-                string.IsNullOrWhiteSpace(port) ? "دستگاه متصل و آماده است" : $"دستگاه متصل و آماده است ({port})",
+                "دستگاه متصل و آماده است — " + _device.ConnectionDescription,
                 System.Windows.Media.Color.FromRgb(34, 197, 94));
         }
         else if (_device.IsConnected)
         {
-            SetDeviceStatus("دستگاه وصل است؛ در حال راه‌اندازی", System.Windows.Media.Color.FromRgb(245, 158, 11));
+            SetDeviceStatus("دستگاه وصل است (" + _device.ConnectionDescription + ")؛ در حال راه‌اندازی", System.Windows.Media.Color.FromRgb(245, 158, 11));
         }
         else
         {
